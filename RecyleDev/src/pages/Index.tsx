@@ -51,7 +51,7 @@ const Index = () => {
             </div>
             <div className="flex justify-center animate-slide-up">
               <img 
-                src="https://images.unsplash.com/photo-1611284446993-381f8f4c3435?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.0.3" 
+                src="https://i.pinimg.com/736x/4f/0c/cd/4f0ccdc6cfc43be89ceed82cead2775d.jpg" 
                 alt="Plastic recycling" 
                 className="rounded-lg shadow-lg max-w-full h-auto object-cover"
               />
