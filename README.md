@@ -1,185 +1,148 @@
-Here is a **properly formatted and professional `README.md`** for your GitHub repo [`RecycleDev`](https://github.com/Thorfinn05/RecycleDev), all in one `.md` file, ready to use:
+# RecycleDev
+
+**RecycleDev** is an AI-powered web platform designed to promote responsible plastic waste management. It empowers users to identify, track, and recycle plastic waste while engaging in community-driven eco-initiatives. From scanning plastics for recyclability to selling waste and learning sustainable practices—RecycleDev is your complete eco-sustainability companion.
 
 ---
 
-```markdown
-# ♻️ RecycleDev – AI-Powered Plastic Waste Management Platform
+## Live Website
 
-RecycleDev is a next-generation AI-powered web platform designed to tackle the global plastic crisis by identifying, sorting, and encouraging the responsible recycling of plastic waste. The platform empowers users to scan plastic items, classify their types, learn about their recyclability, trade reusable plastics, and become part of a gamified sustainability ecosystem.
-
----
-
-## 🌍 Live Demo
-
-🚀 [Coming Soon]
+The project will soon be hosted on **Vercel**, enabling users to access the platform from any browser.
 
 ---
 
-## 📸 Key Features
+## Key Features
 
-### 🔎 1. Plastic Detection & Classification (AI-Powered)
-- Real-time detection using a CNN model trained on plastic images.
-- Supports classification into 7 major plastic types: PET, HDPE, PVC, LDPE, PP, PS, and Others.
-- Users receive instant feedback:
-  - Plastic type
-  - Whether it's recyclable
-  - Environmental impact
-  - Reuse suggestions
+### 1. Plastic Detection (AI-based)
+- Users can upload a plastic item’s image.
+- The AI model instantly classifies it into one of the 7 plastic types (like PET, LDPE, etc.).
+- Shows recyclability and reuse options based on plastic type.
 
-### 🧑‍🤝‍🧑 2. Social Sustainability Feed
-- Share actions like "Recycled 5 PET bottles today."
-- Like, comment, and engage with the community.
-- Leaderboards for most eco-conscious users.
+### 2. Recycling Center Map
+- Displays nearby plastic recycling centers.
+- Uses geolocation to find centers by radius, filter by plastic types accepted, and show hours.
 
-### 🛍 3. Plastic Marketplace
-- Sell collected plastic waste.
-- Earn eco-coins, redeemable for recycled products.
-- Integrated payment via Razorpay or Stripe.
+### 3. Plastic Waste Marketplace
+- A section for users to sell or donate sorted plastic waste.
+- Buyers (NGOs, recyclers) can purchase in bulk.
+- Includes secure transactions and eco-coupon rewards.
 
-### 🧠 4. Eco-Learning & Quizzes
-- Watch educational videos.
-- Take environmental quizzes and play mini-games.
-- Unlock badges for completing levels.
+### 4. Community Feed & Blog
+- Users post eco-stories, recycling milestones, and progress.
+- Blog section with expert-written articles, recycling tips, success stories.
 
----
-
-## 🧠 Tech Stack
-
-### 🔧 AI & Deep Learning
-- **Python**, **TensorFlow/Keras** – for building and training the CNN model.
-- **OpenCV** – for image preprocessing and plastic feature extraction.
-
-### 💻 Frontend
-- **Next.js** – React-based framework for SSR & SEO.
-- **Tailwind CSS** – for responsive, modern UI.
-
-### 🔥 Backend & Database
-- **Firebase** – Authentication, Firestore, Storage.
-- **Node.js + Express** – For API endpoints (AI model interface).
-- **MongoDB** – For community feed, user profiles, marketplace data.
-
-### 💳 Payments
-- **Stripe / Razorpay** – For transactions in the marketplace.
+### 5. Eco-Gamification
+- Points and badges awarded for actions like scanning plastics, selling waste, completing quizzes.
+- Leaderboards for top contributors.
+- Challenges like “Zero Plastic Week”, “Scanathon” to engage users.
 
 ---
 
-## 🧭 Project Structure
+## Tech Stack
 
-```
-RecycleDev/
-├── app/                   # Application logic and route structure
-├── components/            # Reusable UI components
-├── firebase/              # Firebase setup files
-├── pages/                 # Next.js page-based routing
-├── public/                # Static assets (images, logos)
-├── styles/                # TailwindCSS and global styles
-├── utils/                 # Utility functions
-├── model/                 # AI model integration
-├── .env.local             # Firebase and API credentials
-└── README.md
-```
+**Frontend:**
+- Next.js
+- React
+- Tailwind CSS
 
----
+**AI Model:**
+- TensorFlow/Keras
+- Python
+- OpenCV for image preprocessing
 
-## 🚀 Getting Started
+**Backend & Hosting:**
+- Firebase Authentication
+- Firebase Firestore (Database)
+- Firebase Storage
+- Node.js with Express.js (API layer)
+- Hosted on Vercel
 
-### Step 1: Clone the Repository
-
-```bash
-git clone https://github.com/Thorfinn05/RecycleDev.git
-cd RecycleDev
-```
-
-### Step 2: Install Dependencies
-
-```bash
-npm install
-```
-
-### Step 3: Set Up Firebase
-
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Create a project and enable **Authentication**, **Firestore**, and **Storage**.
-3. Get the Firebase config values and paste them into `.env.local`:
-
-```env
-NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.appspot.com
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
-```
-
-4. Enable **Email/Password** and optionally **Google** Sign-In in Firebase Authentication.
+**Payments:**
+- Stripe or Razorpay integration for transactions within the plastic marketplace.
 
 ---
 
-### Step 4: Start Development Server
+## Folder Structure Overview
 
-```bash
-npm run dev
-```
-
-Visit [http://localhost:3000](http://localhost:3000)
-
----
-
-## 🌐 Deployment
-
-- **Recommended:** Deploy on [Vercel](https://vercel.com/) for seamless Next.js support.
-- Alternate: Firebase Hosting, Netlify, or AWS Amplify.
+- `/app` – Contains route-based Next.js pages and layouts
+- `/components` – Reusable UI elements like navbar, cards, modals
+- `/firebase` – Firebase config and auth services
+- `/public` – Static files and assets
+- `/styles` – Global and Tailwind configuration
+- `/utils` – Helper functions (image compression, map filters, etc.)
 
 ---
 
-## 📈 Business Model
+## Setup Instructions
 
-- **B2B Partnerships**: Connect with local recyclers for sorted plastic collection.
-- **Eco-Coupons**: Encourage users to redeem coins for recycled products.
-- **Premium Dashboards**: For schools/NGOs to track plastic collection and run sustainability programs.
-- **Ad Revenue**: Allow eco-conscious brands to advertise sustainably.
+1. **Clone the Repository:**
+   - `git clone https://github.com/Thorfinn05/RecycleDev`
+   - `cd RecycleDev`
 
----
+2. **Install Dependencies:**
+   - `npm install`
 
-## 🧪 Upcoming Features
+3. **Configure Firebase:**
+   - Go to [Firebase Console](https://console.firebase.google.com/)
+   - Create a project and enable:
+     - Firestore
+     - Firebase Storage
+     - Authentication (Email/Password or Google)
+   - Copy your config keys and paste into `.env.local`:
 
-- 🌍 Multi-language support
-- 🧾 Blockchain-based plastic traceability
-- 🤖 AI-powered sustainability chatbot
-- 📊 Environmental impact dashboard
-- 🏆 Global leaderboard and achievements
+     ```
+     NEXT_PUBLIC_FIREBASE_API_KEY=your_api_key
+     NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project_id.firebaseapp.com
+     NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
+     NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.appspot.com
+     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
+     NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
+     ```
 
----
-
-## 🧑‍💻 Contributing
-
-We welcome contributions and ideas!
-
-1. Fork the repository  
-2. Create a new branch: `git checkout -b feature/your-feature`  
-3. Commit your changes: `git commit -m 'Add some feature'`  
-4. Push the branch: `git push origin feature/your-feature`  
-5. Submit a Pull Request  
-
----
-
-## 📄 License
-
-MIT License © 2025 [Rudranil Das](https://github.com/Thorfinn05)
+4. **Start the Development Server:**
+   - `npm run dev`
+   - Visit `http://localhost:3000` to use the app
 
 ---
 
-## 💚 Let’s Recycle Smartly. Together.
+## Firebase Error Resolution
 
-Join the RecycleDev community and be part of a smarter, cleaner, and greener tomorrow.
-```
+If you see errors like:
+- `auth/operation-not-allowed`: Go to Firebase → Authentication → Sign-in Method → Enable the chosen sign-in providers.
+- `auth/invalid-credential`: Make sure all environment variables are correct and your Firebase project is properly initialized.
 
 ---
 
-Let me know if you'd like:
-- Custom badges (`build`, `firebase`, `vercel`, etc.)
-- A markdown banner or logo
-- A contributing guide (`CONTRIBUTING.md`)
-- Or documentation for each route/component (like `/marketplace`, `/feed`, etc.)
+## Target Audience
 
-I'm happy to help!
+- Eco-conscious individuals and families
+- Environmental NGOs and recycling startups
+- Educational institutions promoting sustainability
+- Businesses seeking ethical waste disposal
+
+---
+
+## Revenue Model
+
+- **B2B Partnerships:** Connect users’ collected waste to buyers like recyclers and upcyclers.
+- **Eco-Coupon Store:** Users redeem earned points on sustainable products.
+- **Ad Placements:** Eco-brands can advertise on the app.
+- **Premium Dashboard:** Institutions can access analytics and leaderboards for campaigns.
+
+---
+
+## Future Roadmap
+
+- Integration of AI model API
+- Push notifications for recycling reminders
+- Multi-language support
+- Offline mode for remote areas
+- NFT-based reward system for eco-achievements (experimental)
+
+---
+
+## Contributors
+
+Project Lead & Developer: **Rudranil Das**  
+Design & AI Research: **Team RecycleDev**
+
+---
