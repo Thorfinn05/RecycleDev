@@ -1,0 +1,115 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 130 43% 97%;
+    --foreground: 150 12% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 150 12% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 12% 12%;
+
+    --primary: 142 76% 36%;
+    --primary-foreground: 355 100% 100%;
+
+    --secondary: 200 71% 45%;
+    --secondary-foreground: 355 100% 100%;
+
+    --muted: 150 14% 92%;
+    --muted-foreground: 150 12% 40%;
+
+    --accent: 25 100% 60%;
+    --accent-foreground: 150 12% 12%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 150 12% 90%;
+    --input: 150 12% 90%;
+    --ring: 142 76% 36%;
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 150 12% 8%;
+    --foreground: 150 14% 92%;
+
+    --card: 150 12% 10%;
+    --card-foreground: 150 14% 92%;
+
+    --popover: 150 12% 10%;
+    --popover-foreground: 150 14% 92%;
+
+    --primary: 142 76% 36%;
+    --primary-foreground: 355 100% 100%;
+
+    --secondary: 200 71% 45%;
+    --secondary-foreground: 355 100% 100%;
+
+    --muted: 150 12% 20%;
+    --muted-foreground: 150 14% 65%;
+
+    --accent: 25 100% 60%;
+    --accent-foreground: 150 14% 92%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 150 14% 92%;
+
+    --border: 150 12% 20%;
+    --input: 150 12% 20%;
+    --ring: 142 76% 36%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-medium tracking-tight;
+  }
+}
+
+@layer components {
+  .eco-container {
+    @apply container mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl;
+  }
+  
+  .eco-card {
+    @apply bg-card rounded-lg p-6 shadow-md transition-all hover:shadow-lg;
+  }
+  
+  .eco-button-primary {
+    @apply bg-eco-green hover:bg-eco-green-dark text-white font-medium py-2 px-4 rounded-md transition-colors;
+  }
+  
+  .eco-button-secondary {
+    @apply bg-eco-blue hover:bg-eco-blue-dark text-white font-medium py-2 px-4 rounded-md transition-colors;
+  }
+  
+  .eco-button-outline {
+    @apply border border-eco-green text-eco-green hover:bg-eco-green hover:text-white font-medium py-2 px-4 rounded-md transition-colors;
+  }
+}
