@@ -14,7 +14,10 @@ import {
   where, 
   getDocs, 
   Timestamp, 
-  increment 
+  increment,
+  orderBy,
+  limit,
+  addDoc
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -110,11 +113,12 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (userDocSnap.exists()) {
         // User exists, get data
-        const data = userDocSnap.data() as UserRecyclingData;
+        const data = userDocSnap.data() as Omit<UserRecyclingData, 'recyclingHistory'>;
         
-        // Get recycling history
+        // Get recycling history with order by date
         const historyRef = collection(db, "users", userId, "recyclingHistory");
-        const historySnapshot = await getDocs(historyRef);
+        const historyQuery = query(historyRef, orderBy("date", "desc"), limit(50));
+        const historySnapshot = await getDocs(historyQuery);
         
         const recyclingHistory = historySnapshot.docs.map(doc => ({
           id: doc.id,
@@ -155,7 +159,8 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         imageUrl
       };
       
-      const docRef = await setDoc(doc(historyRef), newItem);
+      // Add to collection with auto-generated ID
+      const newDocRef = await addDoc(historyRef, newItem);
       
       // Update user stats
       const userRef = doc(db, "users", user.uid);
@@ -194,6 +199,20 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
           toast({
             title: "Badge Earned: Recycling Rookie!",
             description: "You've recycled 10 items. Keep up the good work!",
+          });
+        }
+        
+        // Check plastic pro badge
+        if (!updatedBadges[2].earned && userData.totalItemsRecycled + 1 >= 20) {
+          updatedBadges[2].earned = true;
+          await updateDoc(userRef, {
+            'badges.2.earned': true,
+            availableCoupons: increment(1)
+          });
+          
+          toast({
+            title: "Badge Earned: Plastic Pro!",
+            description: "You've correctly identified 20 plastic types!",
           });
         }
         
