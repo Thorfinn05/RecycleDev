@@ -18,7 +18,7 @@ export const firebaseConfig = {
   
   // Log warning if environment variables are missing in development
   if (import.meta.env.DEV) {
-    const missingVars = [];
+    const missingVars: string[] = [];
     
     if (!import.meta.env.VITE_FIREBASE_API_KEY) missingVars.push('VITE_FIREBASE_API_KEY');
     if (!import.meta.env.VITE_GEMINI_API_KEY) missingVars.push('VITE_GEMINI_API_KEY');

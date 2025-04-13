@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { identifyPlastic, GeminiResponse } from '@/services/geminiService';
-import { useUser } from '@/contexts/UserContext';
+import { useUser } from '../contexts/UserContext';
 import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -128,11 +128,12 @@ const Scan = () => {
         title: "Scan Complete",
         description: `Identified as ${scanResult.plasticType} plastic`,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error scanning image:", error);
+      const errorMessage = error instanceof Error ? error.message : "Failed to analyze the image";
       toast({
         title: "Scan Failed",
-        description: error.message || "Failed to analyze the image",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

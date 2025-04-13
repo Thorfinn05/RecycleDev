@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { auth } from '@/lib/firebase';
 import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { useUser } from '@/contexts/UserContext';
+import { useUser } from '../contexts/UserContext';
 
 const Login = () => {
   const { toast } = useToast();
@@ -39,10 +39,11 @@ const Login = () => {
         description: "Welcome back to RecycleMate!",
       });
       navigate('/dashboard');
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const error = err as { code?: string; message?: string };
       console.error(err);
       
-      if (err.code === 'auth/unauthorized-domain') {
+      if ((error as { code?: string }).code === 'auth/unauthorized-domain') {
         setError('This domain is not authorized for authentication. Please run the application on localhost or add this domain to your Firebase Authentication authorized domains list.');
         toast({
           title: "Domain Error",
@@ -50,10 +51,10 @@ const Login = () => {
           variant: "destructive",
         });
       } else {
-        setError(err.message || 'Failed to sign in');
+        setError((err as { message?: string }).message || 'Failed to sign in');
         toast({
           title: "Authentication Error",
-          description: err.message || 'Failed to sign in',
+          description: (err as { message?: string }).message || 'Failed to sign in',
           variant: "destructive",
         });
       }
@@ -74,10 +75,10 @@ const Login = () => {
         description: "Welcome to RecycleMate!",
       });
       navigate('/dashboard');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
       
-      if (err.code === 'auth/unauthorized-domain') {
+      if ((err as { code?: string }).code === 'auth/unauthorized-domain') {
         setError('This domain is not authorized for Google authentication. Please run the application locally using localhost (e.g., npm run dev or yarn dev) or access it via an authorized domain.');
         toast({
           title: "Domain Error",
@@ -85,10 +86,10 @@ const Login = () => {
           variant: "destructive",
         });
       } else {
-        setError(err.message || 'Failed to sign in with Google');
+        setError((err as { message?: string }).message || 'Failed to sign in with Google');
         toast({
           title: "Authentication Error",
-          description: err.message || 'Failed to sign in with Google',
+          description: (err as { message?: string }).message || 'Failed to sign in with Google',
           variant: "destructive",
         });
       }
