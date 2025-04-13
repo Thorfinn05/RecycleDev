@@ -1,238 +1,443 @@
 
 import React, { useState } from 'react';
-import { Filter, Search, ShoppingCart, Tag, MapPin, Camera, PlusCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Search, Filter, ShoppingCart, Heart, Eye, Tag, Star, AlertCircle, Award, SlidersHorizontal, LayoutGrid, List, BookOpen } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { Separator } from '@/components/ui/separator';
+import { useUser } from '@/contexts/UserContext';
 
-// Mock data
-const plasticListings = [
-  {
-    id: '1',
-    title: 'PET Bottles (Clean)',
-    description: 'Collection of clean, sorted PET bottles. Perfect for recycling.',
-    type: 'PET',
-    weight: '5kg',
-    price: '$12',
-    location: 'San Francisco, CA',
-    image: 'https://images.unsplash.com/photo-1605490573702-43132be9f394?q=80&w=1480&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    seller: {
-      name: 'Mike Chen',
-      rating: 4.8
-    }
-  },
-  {
-    id: '2',
-    title: 'HDPE Containers',
-    description: 'Various HDPE containers, washed and sorted. Good condition.',
-    type: 'HDPE',
-    weight: '3kg',
-    price: '$8',
-    location: 'Portland, OR',
-    image: 'https://images.unsplash.com/photo-1523293915678-d126868e96ee?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    seller: {
-      name: 'Sarah Johnson',
-      rating: 4.9
-    }
-  },
-  {
-    id: '3',
-    title: 'PP Bottle Caps',
-    description: 'Large bag of colorful PP bottle caps for crafts or recycling.',
-    type: 'PP',
-    weight: '1kg',
-    price: '$5',
-    location: 'Seattle, WA',
-    image: 'https://images.unsplash.com/photo-1604187350708-91d5bf338f91?q=80&w=1740&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    seller: {
-      name: 'Alex Rivera',
-      rating: 4.7
-    }
-  }
+// Product categories
+const categories = [
+  "All Products",
+  "Eco-Friendly Containers",
+  "Sustainable Fashion",
+  "Home & Garden",
+  "Personal Care",
+  "Food & Beverages",
+  "Eco Gifts"
 ];
 
-const ecoProducts = [
+// Mock product data
+const products = [
   {
-    id: '1',
-    title: 'Recycled Plastic Tote Bag',
-    description: 'Made from 100% recycled PET bottles. Durable and waterproof.',
-    price: '$24.99',
-    image: 'https://images.unsplash.com/photo-1581655353564-df123a1eb820?q=80&w=1287&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    ecoPoints: 50,
-    rating: 4.8
+    id: 1,
+    name: "Bamboo Toothbrush Set",
+    description: "Pack of 4 biodegradable bamboo toothbrushes with charcoal-infused bristles.",
+    price: 12.99,
+    ecoPointsPrice: 150,
+    category: "Personal Care",
+    image: "https://images.unsplash.com/photo-1607613009820-a29f7bb81c04?q=80&w=300&auto=format&fit=crop",
+    rating: 4.7,
+    reviews: 128,
+    stock: 35,
+    tags: ["Plastic-Free", "Zero Waste", "Bamboo"],
+    featured: true
   },
   {
-    id: '2',
-    title: 'Upcycled Planter Set',
-    description: 'Set of 3 planters made from recycled HDPE containers.',
-    price: '$18.99',
-    image: 'https://images.unsplash.com/photo-1463320898484-cdee8141c787?q=80&w=1470&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    ecoPoints: 35,
-    rating: 4.6
+    id: 2,
+    name: "Recycled Plastic Backpack",
+    description: "Stylish backpack made from recycled PET bottles with multiple compartments.",
+    price: 65.00,
+    ecoPointsPrice: 780,
+    category: "Sustainable Fashion",
+    image: "https://images.unsplash.com/photo-1581605405669-fcdf81165afa?q=80&w=300&auto=format&fit=crop",
+    rating: 4.5,
+    reviews: 89,
+    stock: 12,
+    tags: ["Recycled PET", "Eco-Friendly", "Fashion"],
+    featured: true
   },
   {
-    id: '3',
-    title: 'Recycled Plastic Water Bottle',
-    description: 'Durable water bottle made from recycled plastic. 750ml capacity.',
-    price: '$22.99',
-    image: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?q=80&w=1287&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    ecoPoints: 45,
-    rating: 4.9
+    id: 3,
+    name: "Stainless Steel Water Bottle",
+    description: "Double-walled insulated bottle that keeps drinks cold for 24 hours or hot for 12 hours.",
+    price: 25.00,
+    ecoPointsPrice: 300,
+    category: "Food & Beverages",
+    image: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?q=80&w=300&auto=format&fit=crop",
+    rating: 4.9,
+    reviews: 256,
+    stock: 42,
+    tags: ["Plastic-Free", "Zero Waste", "Reusable"],
+    featured: true
   },
   {
-    id: '4',
-    title: 'Recycled Plastic Furniture',
-    description: 'Outdoor stool made from 100% recycled plastic materials.',
-    price: '$49.99',
-    image: 'https://images.unsplash.com/photo-1588850560911-aaa64129e0fd?q=80&w=1471&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    ecoPoints: 100,
-    rating: 4.7
+    id: 4,
+    name: "Biodegradable Phone Case",
+    description: "Protective phone case made from biodegradable materials that decompose naturally.",
+    price: 18.99,
+    ecoPointsPrice: 220,
+    category: "Eco-Friendly Containers",
+    image: "https://images.unsplash.com/photo-1619932298284-d6b5a6b3ffce?q=80&w=300&auto=format&fit=crop",
+    rating: 4.2,
+    reviews: 76,
+    stock: 28,
+    tags: ["Biodegradable", "Eco-Friendly", "Gadgets"],
+    featured: false
+  },
+  {
+    id: 5,
+    name: "Reusable Produce Bags Set",
+    description: "Set of 8 mesh bags for grocery shopping, perfect replacement for single-use plastic bags.",
+    price: 14.99,
+    ecoPointsPrice: 180,
+    category: "Home & Garden",
+    image: "https://images.unsplash.com/photo-1597348989645-4a5dce15134e?q=80&w=300&auto=format&fit=crop",
+    rating: 4.6,
+    reviews: 112,
+    stock: 50,
+    tags: ["Zero Waste", "Shopping", "Reusable"],
+    featured: false
+  },
+  {
+    id: 6,
+    name: "Recycled Plastic Planter",
+    description: "Stylish planter made from 100% recycled plastic, perfect for indoor plants.",
+    price: 22.50,
+    ecoPointsPrice: 270,
+    category: "Home & Garden",
+    image: "https://images.unsplash.com/photo-1619566310394-2ef305ad3d10?q=80&w=300&auto=format&fit=crop",
+    rating: 4.4,
+    reviews: 64,
+    stock: 18,
+    tags: ["Recycled Plastic", "Home Decor", "Plants"],
+    featured: false
+  },
+  {
+    id: 7,
+    name: "Bamboo Cutlery Set",
+    description: "Portable bamboo fork, knife, spoon, and chopsticks with carrying case.",
+    price: 16.99,
+    ecoPointsPrice: 200,
+    category: "Food & Beverages",
+    image: "https://images.unsplash.com/photo-1587301669187-732ea66e7617?q=80&w=300&auto=format&fit=crop",
+    rating: 4.8,
+    reviews: 92,
+    stock: 30,
+    tags: ["Bamboo", "Zero Waste", "Travel"],
+    featured: false
+  },
+  {
+    id: 8,
+    name: "Upcycled Tote Bag",
+    description: "Durable tote bag made from upcycled materials with artistic designs.",
+    price: 29.99,
+    ecoPointsPrice: 350,
+    category: "Sustainable Fashion",
+    image: "https://images.unsplash.com/photo-1582464854582-901d8cc10c94?q=80&w=300&auto=format&fit=crop",
+    rating: 4.7,
+    reviews: 108,
+    stock: 25,
+    tags: ["Upcycled", "Fashion", "Reusable"],
+    featured: false
+  },
+  {
+    id: 9,
+    name: "Eco-Friendly Gift Set",
+    description: "Complete zero-waste starter kit with bamboo items and reusable containers.",
+    price: 49.99,
+    ecoPointsPrice: 600,
+    category: "Eco Gifts",
+    image: "https://images.unsplash.com/photo-1549465220-1a8b9238cd48?q=80&w=300&auto=format&fit=crop",
+    rating: 4.9,
+    reviews: 75,
+    stock: 10,
+    tags: ["Gift", "Zero Waste", "Starter Kit"],
+    featured: true
+  },
+  {
+    id: 10,
+    name: "Recycled Paper Notebook",
+    description: "Beautiful notebook made from 100% recycled paper with eco-friendly ink.",
+    price: 8.99,
+    ecoPointsPrice: 110,
+    category: "Home & Garden",
+    image: "https://images.unsplash.com/photo-1531346680769-a1d79b57de5c?q=80&w=300&auto=format&fit=crop",
+    rating: 4.5,
+    reviews: 152,
+    stock: 65,
+    tags: ["Recycled Paper", "Stationery", "Office"],
+    featured: false
+  },
+  {
+    id: 11,
+    name: "Biodegradable Plant Pots",
+    description: "Set of 12 biodegradable pots for seedlings that can be planted directly into soil.",
+    price: 11.99,
+    ecoPointsPrice: 140,
+    category: "Home & Garden",
+    image: "https://images.unsplash.com/photo-1622383563227-04401ab4e5ea?q=80&w=300&auto=format&fit=crop",
+    rating: 4.3,
+    reviews: 86,
+    stock: 40,
+    tags: ["Gardening", "Biodegradable", "Plants"],
+    featured: false
+  },
+  {
+    id: 12,
+    name: "Solar Power Bank",
+    description: "10,000mAh power bank with solar charging capability for eco-friendly device charging.",
+    price: 39.99,
+    ecoPointsPrice: 480,
+    category: "Eco Gifts",
+    image: "https://images.unsplash.com/photo-1581417478175-a9ef18f210c2?q=80&w=300&auto=format&fit=crop",
+    rating: 4.4,
+    reviews: 118,
+    stock: 22,
+    tags: ["Solar", "Gadgets", "Sustainable Energy"],
+    featured: false
   }
 ];
 
 const Marketplace = () => {
-  const [cartItems, setCartItems] = useState(0);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState("All Products");
+  const [viewMode, setViewMode] = useState('grid');
+  const [cart, setCart] = useState<number[]>([]);
+  const [favorites, setFavorites] = useState<number[]>([]);
   const { toast } = useToast();
+  const { userData } = useUser();
 
-  const handleAddToCart = () => {
-    setCartItems(cartItems + 1);
+  const addToCart = (productId: number) => {
+    setCart([...cart, productId]);
     toast({
       title: "Added to Cart",
-      description: "Item added to your shopping cart",
+      description: "Item has been added to your shopping cart",
     });
   };
 
-  const handleCreateListing = () => {
-    toast({
-      title: "Create Listing",
-      description: "This would open a form to create a new listing",
-    });
+  const toggleFavorite = (productId: number) => {
+    if (favorites.includes(productId)) {
+      setFavorites(favorites.filter(id => id !== productId));
+    } else {
+      setFavorites([...favorites, productId]);
+      toast({
+        title: "Added to Favorites",
+        description: "Item has been added to your favorites",
+      });
+    }
   };
+
+  const filteredProducts = products.filter(product => {
+    const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                        product.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                        product.tags.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesCategory = selectedCategory === "All Products" || product.category === selectedCategory;
+    
+    return matchesSearch && matchesCategory;
+  });
+
+  const featuredProducts = products.filter(product => product.featured);
 
   return (
     <div className="flex flex-col min-h-screen bg-background animate-fade-in">
       <div className="eco-container py-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold">Marketplace</h1>
-          <div className="flex items-center gap-4">
-            <div className="relative">
-              <Button variant="ghost" className="relative">
-                <ShoppingCart className="h-5 w-5" />
-                {cartItems > 0 && (
-                  <span className="absolute -top-1 -right-1 h-5 w-5 text-xs flex items-center justify-center bg-eco-green text-white rounded-full">
-                    {cartItems}
-                  </span>
-                )}
-              </Button>
+        <h1 className="text-3xl font-bold mb-6">Eco Marketplace</h1>
+        
+        {/* Info banner */}
+        <Card className="mb-8 bg-eco-green/10 border-eco-green">
+          <CardContent className="pt-6 pb-6">
+            <div className="flex items-center">
+              <Award className="h-8 w-8 text-eco-green mr-4" />
+              <div>
+                <h3 className="text-lg font-medium">Redeem Your Eco-Points!</h3>
+                <p className="text-sm text-gray-600">
+                  You have {userData?.ecoPoints || 0} Eco-Points to spend on sustainable products. 
+                  Each product can be purchased with points or regular currency.
+                </p>
+              </div>
             </div>
-            <Button className="bg-eco-green hover:bg-eco-green-dark" onClick={handleCreateListing}>
-              <PlusCircle className="h-4 w-4 mr-2" /> Create Listing
-            </Button>
+          </CardContent>
+        </Card>
+        
+        {/* Featured products section */}
+        <div className="mb-10">
+          <h2 className="text-2xl font-semibold mb-4">Featured Products</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {featuredProducts.map(product => (
+              <Card key={product.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                <div className="relative h-48 overflow-hidden">
+                  <img 
+                    src={product.image} 
+                    alt={product.name} 
+                    className="w-full h-full object-cover transition-transform hover:scale-105 duration-300" 
+                  />
+                  <Badge className="absolute top-2 right-2 bg-eco-green">Featured</Badge>
+                </div>
+                <CardHeader className="pb-2">
+                  <div className="flex justify-between items-start">
+                    <CardTitle className="text-lg">{product.name}</CardTitle>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-8 w-8"
+                      onClick={() => toggleFavorite(product.id)}
+                    >
+                      <Heart className={favorites.includes(product.id) ? "h-5 w-5 fill-red-500 text-red-500" : "h-5 w-5"} />
+                    </Button>
+                  </div>
+                  <div className="flex items-center space-x-1 text-sm">
+                    <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                    <span>{product.rating}</span>
+                    <span className="text-gray-500">({product.reviews} reviews)</span>
+                  </div>
+                </CardHeader>
+                <CardContent className="py-0">
+                  <CardDescription className="text-sm line-clamp-2 mb-3">{product.description}</CardDescription>
+                  <div className="flex flex-wrap gap-1 mb-3">
+                    {product.tags.map(tag => (
+                      <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-lg font-bold">${product.price}</span>
+                    <Separator orientation="vertical" className="h-4" />
+                    <span className="text-sm text-eco-green font-medium">{product.ecoPointsPrice} Points</span>
+                  </div>
+                </CardContent>
+                <CardFooter className="pt-2 flex gap-2">
+                  <Button 
+                    className="w-full bg-eco-green hover:bg-eco-green-dark"
+                    onClick={() => addToCart(product.id)}
+                  >
+                    <ShoppingCart className="h-4 w-4 mr-2" /> Add to Cart
+                  </Button>
+                </CardFooter>
+              </Card>
+            ))}
           </div>
         </div>
-
-        <Tabs defaultValue="eco-store">
-          <TabsList className="mb-8">
-            <TabsTrigger value="eco-store">Eco Store</TabsTrigger>
-            <TabsTrigger value="buy-plastic">Buy Plastic</TabsTrigger>
-            <TabsTrigger value="sell-plastic">Sell Plastic</TabsTrigger>
-          </TabsList>
-          
-          {/* Eco Store Tab */}
-          <TabsContent value="eco-store">
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-              {/* Filters sidebar */}
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Filters</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <h3 className="text-sm font-medium mb-2">Search</h3>
-                      <div className="relative">
-                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-                        <Input placeholder="Search products..." className="pl-10" />
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium mb-2">Price Range</h3>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Input placeholder="Min" type="number" />
-                        <Input placeholder="Max" type="number" />
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium mb-2">Categories</h3>
-                      <div className="space-y-2">
-                        {['Home Goods', 'Accessories', 'Kitchen', 'Outdoor'].map((category) => (
-                          <label key={category} className="flex items-center">
-                            <input type="checkbox" className="mr-2" />
-                            {category}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-                  <CardFooter>
-                    <Button variant="outline" className="w-full">
-                      <Filter className="h-4 w-4 mr-2" /> Apply Filters
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card>
-                  <CardContent className="pt-6">
-                    <div className="bg-eco-green/10 p-4 rounded-lg">
-                      <h3 className="font-medium mb-2">Use Your Eco Points</h3>
-                      <p className="text-sm text-gray-600 mb-4">
-                        You have <span className="font-medium">350</span> eco points to spend!
-                      </p>
-                      <Button variant="outline" className="w-full border-eco-green text-eco-green hover:bg-eco-green/10">
-                        View Eligible Items
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
+        
+        {/* Main product listing */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+          {/* Sidebar filters */}
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center">
+                <Filter className="h-5 w-5 mr-2" /> Filters
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Search */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Search Products</label>
+                <div className="relative">
+                  <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-500" />
+                  <Input 
+                    placeholder="Search..." 
+                    className="pl-8"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
               </div>
               
-              {/* Products grid */}
-              <div className="lg:col-span-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {ecoProducts.map((product) => (
-                    <Card key={product.id} className="overflow-hidden">
-                      <div className="relative h-48">
+              {/* Categories */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Categories</label>
+                <div className="space-y-1">
+                  {categories.map(category => (
+                    <Button 
+                      key={category} 
+                      variant={selectedCategory === category ? "default" : "ghost"} 
+                      className={`w-full justify-start ${selectedCategory === category ? 'bg-eco-green hover:bg-eco-green-dark' : ''}`}
+                      onClick={() => setSelectedCategory(category)}
+                    >
+                      {category}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              
+              {/* More filters */}
+              <div className="pt-2">
+                <Button variant="outline" className="w-full">
+                  <SlidersHorizontal className="h-4 w-4 mr-2" /> More Filters
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          
+          {/* Products grid */}
+          <div className="lg:col-span-3 space-y-6">
+            {/* View controls */}
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-gray-600">
+                Showing {filteredProducts.length} products
+              </div>
+              <div className="flex items-center space-x-2">
+                <Button 
+                  variant={viewMode === 'grid' ? "default" : "outline"} 
+                  size="icon"
+                  className={viewMode === 'grid' ? 'bg-eco-green hover:bg-eco-green-dark' : ''}
+                  onClick={() => setViewMode('grid')}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </Button>
+                <Button 
+                  variant={viewMode === 'list' ? "default" : "outline"} 
+                  size="icon"
+                  className={viewMode === 'list' ? 'bg-eco-green hover:bg-eco-green-dark' : ''}
+                  onClick={() => setViewMode('list')}
+                >
+                  <List className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+            
+            {/* Product display - Grid or List view */}
+            {filteredProducts.length > 0 ? (
+              viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {filteredProducts.map(product => (
+                    <Card key={product.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                      <div className="relative h-40 overflow-hidden">
                         <img 
                           src={product.image} 
-                          alt={product.title}
-                          className="w-full h-full object-cover"
+                          alt={product.name} 
+                          className="w-full h-full object-cover transition-transform hover:scale-105 duration-300" 
                         />
-                        <div className="absolute top-2 right-2">
-                          <Badge className="bg-eco-green">
-                            {product.ecoPoints} Points
+                        {product.stock < 15 && (
+                          <Badge variant="destructive" className="absolute top-2 left-2">
+                            Low Stock
                           </Badge>
-                        </div>
+                        )}
                       </div>
-                      <CardContent className="p-4">
-                        <h3 className="font-medium text-base line-clamp-1">{product.title}</h3>
-                        <p className="text-sm text-gray-500 mt-1 line-clamp-2">{product.description}</p>
-                        <div className="flex justify-between items-center mt-3">
-                          <span className="font-medium text-eco-green">{product.price}</span>
-                          <div className="flex items-center">
-                            <span className="text-sm text-amber-500 mr-1">★</span>
-                            <span className="text-sm">{product.rating}</span>
-                          </div>
+                      <CardHeader className="pb-2">
+                        <div className="flex justify-between items-start">
+                          <CardTitle className="text-base">{product.name}</CardTitle>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-8 w-8"
+                            onClick={() => toggleFavorite(product.id)}
+                          >
+                            <Heart className={favorites.includes(product.id) ? "h-5 w-5 fill-red-500 text-red-500" : "h-5 w-5"} />
+                          </Button>
+                        </div>
+                        <div className="flex items-center space-x-1 text-sm">
+                          <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                          <span>{product.rating}</span>
+                          <span className="text-gray-500">({product.reviews})</span>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="py-0">
+                        <CardDescription className="text-xs line-clamp-2 mb-2">{product.description}</CardDescription>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-lg font-bold">${product.price}</span>
+                          <Separator orientation="vertical" className="h-4" />
+                          <span className="text-sm text-eco-green font-medium">{product.ecoPointsPrice} Points</span>
                         </div>
                       </CardContent>
-                      <CardFooter className="pt-0 px-4 pb-4">
+                      <CardFooter className="pt-2">
                         <Button 
                           className="w-full bg-eco-green hover:bg-eco-green-dark"
-                          onClick={handleAddToCart}
+                          onClick={() => addToCart(product.id)}
                         >
                           <ShoppingCart className="h-4 w-4 mr-2" /> Add to Cart
                         </Button>
@@ -240,201 +445,134 @@ const Marketplace = () => {
                     </Card>
                   ))}
                 </div>
-              </div>
-            </div>
-          </TabsContent>
-          
-          {/* Buy Plastic Tab */}
-          <TabsContent value="buy-plastic">
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-              {/* Filters sidebar */}
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Filters</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <h3 className="text-sm font-medium mb-2">Search</h3>
-                      <div className="relative">
-                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-                        <Input placeholder="Search listings..." className="pl-10" />
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium mb-2">Plastic Types</h3>
-                      <div className="space-y-2">
-                        {['PET', 'HDPE', 'PVC', 'LDPE', 'PP', 'PS'].map((type) => (
-                          <label key={type} className="flex items-center">
-                            <input type="checkbox" className="mr-2" />
-                            {type}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <h3 className="text-sm font-medium mb-2">Location</h3>
-                      <Input placeholder="Enter city or zip" />
-                    </div>
-                  </CardContent>
-                  <CardFooter>
-                    <Button variant="outline" className="w-full">
-                      <Filter className="h-4 w-4 mr-2" /> Apply Filters
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-              
-              {/* Listings grid */}
-              <div className="lg:col-span-3">
-                <div className="space-y-6">
-                  {plasticListings.map((listing) => (
-                    <Card key={listing.id}>
-                      <CardContent className="p-4">
-                        <div className="flex flex-col md:flex-row gap-4">
-                          <div className="w-full md:w-1/4">
-                            <img 
-                              src={listing.image} 
-                              alt={listing.title}
-                              className="w-full h-40 object-cover rounded-lg"
-                            />
+              ) : (
+                <div className="space-y-4">
+                  {filteredProducts.map(product => (
+                    <Card key={product.id} className="overflow-hidden hover:shadow-md transition-shadow">
+                      <div className="flex flex-col sm:flex-row">
+                        <div className="sm:w-48 h-40">
+                          <img 
+                            src={product.image} 
+                            alt={product.name} 
+                            className="w-full h-full object-cover" 
+                          />
+                        </div>
+                        <div className="flex-1 p-4">
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <h3 className="font-medium text-lg">{product.name}</h3>
+                              <div className="flex items-center space-x-1 text-sm mb-2">
+                                <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                                <span>{product.rating}</span>
+                                <span className="text-gray-500">({product.reviews} reviews)</span>
+                              </div>
+                            </div>
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              onClick={() => toggleFavorite(product.id)}
+                            >
+                              <Heart className={favorites.includes(product.id) ? "h-5 w-5 fill-red-500 text-red-500" : "h-5 w-5"} />
+                            </Button>
                           </div>
-                          <div className="flex-1">
-                            <div className="flex items-start justify-between">
-                              <div>
-                                <h3 className="font-medium text-lg">{listing.title}</h3>
-                                <div className="flex items-center text-sm mt-1">
-                                  <Tag className="h-3 w-3 mr-1 text-eco-blue" />
-                                  <span className="mr-3 text-eco-blue font-medium">{listing.type}</span>
-                                  <MapPin className="h-3 w-3 mr-1 text-gray-500" />
-                                  <span className="text-gray-500">{listing.location}</span>
-                                </div>
-                              </div>
-                              <span className="font-medium text-lg text-eco-green">
-                                {listing.price}
-                              </span>
+                          
+                          <p className="text-sm text-gray-600 mb-4">{product.description}</p>
+                          
+                          <div className="flex flex-wrap gap-1 mb-4">
+                            {product.tags.map(tag => (
+                              <Badge key={tag} variant="outline" className="text-xs">{tag}</Badge>
+                            ))}
+                          </div>
+                          
+                          <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-2">
+                              <span className="text-lg font-bold">${product.price}</span>
+                              <Separator orientation="vertical" className="h-4" />
+                              <span className="text-sm text-eco-green font-medium">{product.ecoPointsPrice} Points</span>
                             </div>
-                            
-                            <p className="text-sm text-gray-600 mt-2 mb-3">
-                              {listing.description}
-                            </p>
-                            
-                            <div className="flex flex-wrap items-center gap-2 mb-4">
-                              <Badge variant="outline">Weight: {listing.weight}</Badge>
-                              <Badge variant="outline">Seller Rating: {listing.seller.rating}★</Badge>
-                            </div>
-                            
-                            <div className="flex justify-between items-center">
-                              <div className="text-sm text-gray-500">
-                                Sold by: {listing.seller.name}
-                              </div>
-                              <Button 
-                                className="bg-eco-blue hover:bg-eco-blue-dark"
-                                onClick={handleAddToCart}
-                              >
-                                Contact Seller
-                              </Button>
-                            </div>
+                            <Button 
+                              onClick={() => addToCart(product.id)}
+                              className="bg-eco-green hover:bg-eco-green-dark"
+                            >
+                              <ShoppingCart className="h-4 w-4 mr-2" /> Add to Cart
+                            </Button>
                           </div>
                         </div>
-                      </CardContent>
+                      </div>
                     </Card>
                   ))}
                 </div>
-              </div>
-            </div>
-          </TabsContent>
-          
-          {/* Sell Plastic Tab */}
-          <TabsContent value="sell-plastic">
-            <Card>
-              <CardHeader>
-                <CardTitle>Sell Your Plastic</CardTitle>
-                <CardDescription>
-                  Create a listing for your sorted plastic waste to connect with buyers
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-4">
-                    <div>
-                      <label htmlFor="title" className="text-sm font-medium block mb-1">Listing Title</label>
-                      <Input id="title" placeholder="E.g., Clean PET Bottles for Recycling" />
-                    </div>
-                    
-                    <div>
-                      <label htmlFor="plasticType" className="text-sm font-medium block mb-1">Plastic Type</label>
-                      <select 
-                        id="plasticType" 
-                        className="w-full h-10 px-3 py-2 border border-input rounded-md"
-                      >
-                        <option value="">Select Type</option>
-                        <option value="PET">PET (1)</option>
-                        <option value="HDPE">HDPE (2)</option>
-                        <option value="PVC">PVC (3)</option>
-                        <option value="LDPE">LDPE (4)</option>
-                        <option value="PP">PP (5)</option>
-                        <option value="PS">PS (6)</option>
-                        <option value="Other">Other (7)</option>
-                      </select>
-                    </div>
-                    
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label htmlFor="weight" className="text-sm font-medium block mb-1">Weight (kg)</label>
-                        <Input id="weight" type="number" placeholder="E.g., 5" />
-                      </div>
-                      <div>
-                        <label htmlFor="price" className="text-sm font-medium block mb-1">Price ($)</label>
-                        <Input id="price" type="number" placeholder="E.g., 10" />
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <label htmlFor="location" className="text-sm font-medium block mb-1">Location</label>
-                      <Input id="location" placeholder="E.g., San Francisco, CA" />
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <div>
-                      <label htmlFor="description" className="text-sm font-medium block mb-1">Description</label>
-                      <textarea 
-                        id="description" 
-                        placeholder="Describe your plastic items (condition, cleanliness, etc.)"
-                        className="w-full h-32 px-3 py-2 border border-input rounded-md resize-none"
-                      ></textarea>
-                    </div>
-                    
-                    <div>
-                      <label className="text-sm font-medium block mb-1">Upload Images</label>
-                      <div className="border-2 border-dashed rounded-lg p-8 text-center">
-                        <div className="flex justify-center mb-4">
-                          <Camera className="h-8 w-8 text-gray-400" />
-                        </div>
-                        <p className="text-gray-500 mb-4">Drag and drop images here, or click to browse</p>
-                        <label className="inline-block">
-                          <input type="file" accept="image/*" multiple className="hidden" />
-                          <Button variant="outline">
-                            Browse Files
-                          </Button>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-              <CardFooter className="flex justify-end gap-4">
-                <Button variant="outline">Save as Draft</Button>
-                <Button className="bg-eco-green hover:bg-eco-green-dark">
-                  Create Listing
+              )
+            ) : (
+              <Card className="p-8 text-center">
+                <AlertCircle className="h-12 w-12 mx-auto text-gray-400 mb-4" />
+                <h3 className="text-lg font-medium mb-2">No Products Found</h3>
+                <p className="text-gray-500 mb-4">
+                  We couldn't find any products matching your search criteria.
+                </p>
+                <Button 
+                  variant="outline" 
+                  onClick={() => {
+                    setSearchTerm('');
+                    setSelectedCategory('All Products');
+                  }}
+                >
+                  Clear Filters
                 </Button>
-              </CardFooter>
-            </Card>
-          </TabsContent>
-        </Tabs>
+              </Card>
+            )}
+          </div>
+        </div>
+        
+        {/* Educational section */}
+        <div className="mt-16">
+          <h2 className="text-2xl font-semibold mb-6">Sustainable Shopping Guide</h2>
+          
+          <Card>
+            <CardContent className="pt-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="flex flex-col items-center text-center p-4">
+                  <div className="bg-eco-green/10 p-4 rounded-full mb-4">
+                    <BookOpen className="h-8 w-8 text-eco-green" />
+                  </div>
+                  <h3 className="font-medium text-lg mb-2">Understanding Plastic Alternatives</h3>
+                  <p className="text-sm text-gray-600">
+                    Learn about different eco-friendly materials that replace traditional plastics
+                    and their environmental impact.
+                  </p>
+                </div>
+                
+                <div className="flex flex-col items-center text-center p-4">
+                  <div className="bg-eco-blue/10 p-4 rounded-full mb-4">
+                    <Tag className="h-8 w-8 text-eco-blue" />
+                  </div>
+                  <h3 className="font-medium text-lg mb-2">Reading Eco-Labels</h3>
+                  <p className="text-sm text-gray-600">
+                    How to interpret environmental certifications and labels to make
+                    truly sustainable purchasing decisions.
+                  </p>
+                </div>
+                
+                <div className="flex flex-col items-center text-center p-4">
+                  <div className="bg-amber-100 p-4 rounded-full mb-4">
+                    <Star className="h-8 w-8 text-amber-500" />
+                  </div>
+                  <h3 className="font-medium text-lg mb-2">Product Lifecycle Analysis</h3>
+                  <p className="text-sm text-gray-600">
+                    Why considering the full lifecycle of products matters 
+                    for minimizing environmental impact.
+                  </p>
+                </div>
+              </div>
+              
+              <div className="mt-8 text-center">
+                <Button className="bg-eco-green hover:bg-eco-green-dark">
+                  View Complete Guide
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
