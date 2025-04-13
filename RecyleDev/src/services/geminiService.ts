@@ -1,9 +1,7 @@
 
 // Gemini AI API service
 import { useToast } from '@/hooks/use-toast';
-
-// Use the provided API key directly
-const API_KEY = "AIzaSyD2Nlk9UQp_YYbKuFw9aVYnrSh2gEIQ3fI";
+import { geminiApiKey } from '@/lib/env';
 
 export interface GeminiResponse {
   plasticType: string;
@@ -21,7 +19,7 @@ export const identifyPlastic = async (imageBase64: string): Promise<GeminiRespon
       : imageBase64;
 
     // Using Gemini-1.5-flash for better performance and accuracy
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
