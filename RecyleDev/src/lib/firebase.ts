@@ -5,17 +5,7 @@ import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyBRNiYSQf3UOUmLPXe86IjXeSIC3m3gTKs",
-  authDomain: "recycledev-61edf.firebaseapp.com",
-  projectId: "recycledev-61edf",
-  storageBucket: "recycledev-61edf.firebasestorage.app",
-  messagingSenderId: "380043703225",
-  appId: "1:380043703225:web:4ffc7e0d8992331159fc68",
-  measurementId: "G-B34298T45C"
-};
+import { firebaseConfig } from "./env";
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
