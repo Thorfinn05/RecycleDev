@@ -1,17 +1,16 @@
-
-import React, { useState } from 'react';
-import { Upload, Camera, Image, Trash2, FileQuestion, Info, Check, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Upload, Camera, Image, Trash2, FileQuestion, Info, Check, X, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-
-interface ScanResult {
-  type: string;
-  recyclable: boolean;
-  reuse: string;
-  impact: string;
-}
+import { identifyPlastic, GeminiResponse } from '@/services/geminiService';
+import { useUser } from '@/contexts/UserContext';
+import { useNavigate } from 'react-router-dom';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { storage } from '@/lib/firebase';
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 
 const plasticTypes = {
   'PET': {
@@ -58,24 +57,24 @@ const plasticTypes = {
   }
 };
 
-const mockScanResult: ScanResult = {
-  type: "PET",
-  recyclable: true,
-  reuse: "Can be reused for water storage or cut into planters",
-  impact: "Takes up to 450 years to decompose in landfills"
-};
-
 const Scan = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [uploading, setUploading] = useState<boolean>(false);
   const [scanning, setScanning] = useState<boolean>(false);
-  const [result, setResult] = useState<ScanResult | null>(null);
+  const [result, setResult] = useState<GeminiResponse | null>(null);
   const { toast } = useToast();
+  const { user, loading, addRecyclingItem } = useUser();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate('/login');
+    }
+  }, [user, loading, navigate]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Reset any previous results
       setResult(null);
       
       const reader = new FileReader();
@@ -90,7 +89,6 @@ const Scan = () => {
     e.preventDefault();
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith('image/')) {
-      // Reset any previous results
       setResult(null);
       
       const reader = new FileReader();
@@ -116,35 +114,76 @@ const Scan = () => {
     setResult(null);
   };
 
-  const scanImage = () => {
+  const scanImage = async () => {
     if (!selectedImage) return;
     
     setScanning(true);
     
-    // Simulate API call delay (would be replaced with actual API call)
-    setTimeout(() => {
-      setResult(mockScanResult);
-      setScanning(false);
+    try {
+      const scanResult = await identifyPlastic(selectedImage);
+      
+      setResult(scanResult);
       
       toast({
         title: "Scan Complete",
-        description: `Identified as ${mockScanResult.type} plastic`,
+        description: `Identified as ${scanResult.plasticType} plastic`,
       });
-    }, 2000);
+    } catch (error: any) {
+      console.error("Error scanning image:", error);
+      toast({
+        title: "Scan Failed",
+        description: error.message || "Failed to analyze the image",
+        variant: "destructive",
+      });
+    } finally {
+      setScanning(false);
+    }
   };
 
-  const saveToHistory = () => {
-    if (!result) return;
+  const saveToHistory = async () => {
+    if (!result || !selectedImage) return;
     
-    // This would be replaced with actual save to Firebase
-    toast({
-      title: "Saved to History",
-      description: "This item has been added to your recycling history",
-    });
+    setUploading(true);
+    
+    try {
+      const timestamp = new Date().getTime();
+      const storageRef = ref(storage, `recycling/${user?.uid}/${timestamp}.jpg`);
+      
+      await uploadString(storageRef, selectedImage, 'data_url');
+      
+      const downloadURL = await getDownloadURL(storageRef);
+      
+      await addRecyclingItem(
+        result.plasticType,
+        result.recyclable,
+        downloadURL
+      );
+      
+      toast({
+        title: "Saved to History",
+        description: "This item has been added to your recycling history",
+      });
+    } catch (error) {
+      console.error("Error saving to history:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save this item to your history",
+        variant: "destructive",
+      });
+    } finally {
+      setUploading(false);
+    }
   };
 
-  // Get the info for the identified plastic type
-  const plasticInfo = result ? plasticTypes[result.type as keyof typeof plasticTypes] : null;
+  const plasticInfo = result ? plasticTypes[result.plasticType as keyof typeof plasticTypes] : null;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <p>Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-background animate-fade-in">
@@ -242,7 +281,11 @@ const Scan = () => {
                   disabled={!selectedImage || scanning}
                   className="bg-eco-green hover:bg-eco-green-dark"
                 >
-                  {scanning ? 'Scanning...' : 'Scan Image'}
+                  {scanning ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Scanning...
+                    </>
+                  ) : 'Scan Image'}
                 </Button>
               </CardFooter>
             </Card>
@@ -272,7 +315,7 @@ const Scan = () => {
                 <CardContent className="space-y-4">
                   <div>
                     <h3 className="text-sm font-medium text-gray-500">Plastic Type</h3>
-                    <p className="text-lg font-medium">{result.type}</p>
+                    <p className="text-lg font-medium">{result.plasticType}</p>
                     <p className="text-sm text-gray-600">{plasticInfo?.fullName}</p>
                   </div>
                   
@@ -301,9 +344,18 @@ const Scan = () => {
                   </Button>
                   <Button
                     onClick={saveToHistory}
+                    disabled={uploading}
                     className="bg-eco-green hover:bg-eco-green-dark"
                   >
-                    <Check className="h-4 w-4 mr-2" /> Save to History
+                    {uploading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-4 w-4 mr-2" /> Save to History
+                      </>
+                    )}
                   </Button>
                 </CardFooter>
               </Card>
