@@ -1,14 +1,15 @@
 
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Camera, ShoppingBag, Tag, Award, ArrowUpRight, Package, Leaf } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { useUser } from '@/contexts/UserContext';
 
 const StatCard = ({ title, value, icon, color }: {
   title: string;
-  value: string;
+  value: string | number;
   icon: React.ReactNode;
   color: string;
 }) => (
@@ -74,8 +75,17 @@ const ProductCard = ({ name, image, price }: {
 );
 
 const Dashboard = () => {
-  // Mock data
-  const weeklyProgress = 70; // 70% of weekly goal
+  const { user, loading, userData } = useUser();
+  const navigate = useNavigate();
+
+  // Redirect if not logged in
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate('/login');
+    }
+  }, [user, loading, navigate]);
+
+  // Mock data for products that will stay constant
   const ecoProducts = [
     {
       name: "Recycled Bamboo Water Bottle",
@@ -94,6 +104,18 @@ const Dashboard = () => {
     }
   ];
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <p>Loading your dashboard...</p>
+      </div>
+    );
+  }
+
+  // Calculate weekly progress percentage
+  const weeklyProgressPercentage = userData ? 
+    Math.min(100, Math.round((userData.weeklyItems / userData.weeklyGoal) * 100)) : 0;
+
   return (
     <div className="flex flex-col min-h-screen bg-background animate-fade-in">
       <div className="eco-container py-8">
@@ -103,25 +125,25 @@ const Dashboard = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <StatCard 
             title="Total Items Recycled" 
-            value="24" 
+            value={userData?.totalItemsRecycled || 0} 
             icon={<Package className="h-5 w-5 text-white" />} 
             color="bg-eco-green text-white" 
           />
           <StatCard 
             title="Eco Points Earned" 
-            value="350" 
+            value={userData?.ecoPoints || 0} 
             icon={<Award className="h-5 w-5 text-white" />} 
             color="bg-eco-blue text-white" 
           />
           <StatCard 
             title="Available Coupons" 
-            value="3" 
+            value={userData?.availableCoupons || 0} 
             icon={<Tag className="h-5 w-5 text-white" />} 
             color="bg-amber-500 text-white" 
           />
           <StatCard 
             title="Environmental Impact" 
-            value="15kg CO₂" 
+            value={`${userData?.co2Saved || 0}kg CO₂`} 
             icon={<Leaf className="h-5 w-5 text-white" />} 
             color="bg-eco-green-dark text-white" 
           />
@@ -137,11 +159,11 @@ const Dashboard = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">Progress</span>
-                <span className="text-sm font-medium">{weeklyProgress}%</span>
+                <span className="text-sm font-medium">{weeklyProgressPercentage}%</span>
               </div>
-              <Progress value={weeklyProgress} className="h-2" />
+              <Progress value={weeklyProgressPercentage} className="h-2" />
               <p className="text-sm text-muted-foreground">
-                You've recycled 7 items this week. Keep going to reach your goal of 10 items!
+                You've recycled {userData?.weeklyItems || 0} items this week. Keep going to reach your goal of {userData?.weeklyGoal || 10} items!
               </p>
             </div>
           </CardContent>
