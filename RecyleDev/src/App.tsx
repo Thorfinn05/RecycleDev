@@ -11,9 +11,12 @@ import Scan from "./pages/Scan";
 import Community from "./pages/Community";
 import Marketplace from "./pages/Marketplace";
 import Profile from "./pages/Profile";
+import OrderSuccess from "./pages/OrderSuccess";
+import CheckoutPage from "./pages/CheckoutPage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import { UserProvider } from "./contexts/UserContext";
+import { CartProvider } from "./components/cart/CartContext";
 
 const queryClient = new QueryClient();
 
@@ -23,24 +26,28 @@ const App = () => (
       <Toaster />
       <Sonner />
       <UserProvider>
-        <BrowserRouter>
-          <div className="flex flex-col min-h-screen">
-            <Navbar />
-            <main className="flex-1">
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/profile" element={<Profile />} />
-                <Route path="/scan" element={<Scan />} />
-                <Route path="/community" element={<Community />} />
-                <Route path="/marketplace" element={<Marketplace />} />
-                <Route path="/dashboard" element={<Navigate to="/profile" replace />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </main>
-            <Footer />
-          </div>
-        </BrowserRouter>
+        <CartProvider>
+          <BrowserRouter>
+            <div className="flex flex-col min-h-screen">
+              <Navbar />
+              <main className="flex-1">
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/profile" element={<Profile />} />
+                  <Route path="/scan" element={<Scan />} />
+                  <Route path="/community" element={<Community />} />
+                  <Route path="/marketplace" element={<Marketplace />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/order-success" element={<OrderSuccess />} />
+                  <Route path="/dashboard" element={<Navigate to="/profile" replace />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </main>
+              <Footer />
+            </div>
+          </BrowserRouter>
+        </CartProvider>
       </UserProvider>
     </TooltipProvider>
   </QueryClientProvider>
