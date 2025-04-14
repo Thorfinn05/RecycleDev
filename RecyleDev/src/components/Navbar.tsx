@@ -1,12 +1,16 @@
 
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, Recycle, Camera, Users, ShoppingBag, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useUser } from '@/contexts/UserContext';
 
 const Navbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user } = useUser();
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -17,8 +21,12 @@ const Navbar = () => {
     { name: 'Scan', path: '/scan', icon: <Camera size={20} /> },
     { name: 'Community', path: '/community', icon: <Users size={20} /> },
     { name: 'Marketplace', path: '/marketplace', icon: <ShoppingBag size={20} /> },
-    { name: 'Profile', path: '/profile', icon: <User size={20} /> },
   ];
+
+  const handleProfileClick = () => {
+    navigate('/profile');
+    setMobileMenuOpen(false);
+  };
 
   return (
     <nav className="bg-white shadow-sm dark:bg-gray-900">
@@ -48,6 +56,28 @@ const Navbar = () => {
                   {link.name}
                 </Link>
               ))}
+              
+              {/* Profile button */}
+              <button
+                onClick={handleProfileClick}
+                className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                  isActive('/profile')
+                    ? 'bg-eco-green-light text-white'
+                    : 'text-gray-600 hover:bg-eco-green-light/10 hover:text-eco-green-dark'
+                }`}
+              >
+                {user ? (
+                  <Avatar className="h-8 w-8 mr-2">
+                    <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
+                    <AvatarFallback className="bg-eco-green-light text-white">
+                      {user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'U'}
+                    </AvatarFallback>
+                  </Avatar>
+                ) : (
+                  <span className="mr-2"><User size={20} /></span>
+                )}
+                Profile
+              </button>
             </div>
           </div>
 
@@ -88,6 +118,28 @@ const Navbar = () => {
                 {link.name}
               </Link>
             ))}
+            
+            {/* Profile button for mobile */}
+            <button
+              onClick={handleProfileClick}
+              className={`flex items-center px-3 py-2 rounded-md text-base font-medium w-full text-left ${
+                isActive('/profile')
+                  ? 'bg-eco-green-light text-white'
+                  : 'text-gray-600 hover:bg-eco-green-light/10 hover:text-eco-green-dark'
+              }`}
+            >
+              {user ? (
+                <Avatar className="h-8 w-8 mr-3">
+                  <AvatarImage src={user.photoURL || ''} alt={user.displayName || 'User'} />
+                  <AvatarFallback className="bg-eco-green-light text-white">
+                    {user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'U'}
+                  </AvatarFallback>
+                </Avatar>
+              ) : (
+                <span className="mr-3"><User size={20} /></span>
+              )}
+              Profile
+            </button>
           </div>
         </div>
       )}

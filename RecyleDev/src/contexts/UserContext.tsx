@@ -17,7 +17,8 @@ import {
   increment,
   orderBy,
   limit,
-  addDoc
+  addDoc,
+  onSnapshot
 } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -78,31 +79,91 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [userData, setUserData] = useState<UserRecyclingData | null>(null);
   const { toast } = useToast();
-
+  
+  // Set up real-time listeners when the user changes
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
+      setLoading(true);
       
       if (currentUser) {
         try {
-          await refreshUserData(currentUser.uid);
+          // Check if user document exists
+          const userDocRef = doc(db, "users", currentUser.uid);
+          const userDocSnap = await getDoc(userDocRef);
+          
+          if (!userDocSnap.exists()) {
+            // Create new user profile if it doesn't exist
+            await setDoc(userDocRef, defaultUserData);
+            toast({
+              title: "Welcome to RecycleMate!",
+              description: "Your profile has been created. Start recycling to earn points!",
+            });
+          }
+          
+          // Set up real-time listener for user data
+          const userListener = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+              const data = doc.data() as Omit<UserRecyclingData, 'recyclingHistory'>;
+              
+              // Set up real-time listener for recycling history
+              const historyRef = collection(db, "users", currentUser.uid, "recyclingHistory");
+              const historyQuery = query(historyRef, orderBy("date", "desc"), limit(50));
+              
+              const historyListener = onSnapshot(historyQuery, (snapshot) => {
+                const recyclingHistory = snapshot.docs.map(doc => ({
+                  id: doc.id,
+                  ...doc.data()
+                })) as UserRecyclingData["recyclingHistory"];
+                
+                setUserData({
+                  ...data,
+                  recyclingHistory: recyclingHistory
+                });
+                
+                setLoading(false);
+              }, (error) => {
+                console.error("Error listening to history:", error);
+                toast({
+                  title: "Error",
+                  description: "Failed to load your recycling history",
+                  variant: "destructive",
+                });
+                setLoading(false);
+              });
+              
+              return () => historyListener();
+            } else {
+              setLoading(false);
+            }
+          }, (error) => {
+            console.error("Error listening to user data:", error);
+            toast({
+              title: "Error",
+              description: "Failed to load your profile data",
+              variant: "destructive",
+            });
+            setLoading(false);
+          });
+          
+          return () => userListener();
         } catch (error) {
-          console.error("Error fetching user data:", error);
+          console.error("Error setting up data listeners:", error);
           toast({
             title: "Error",
             description: "Failed to load your recycling data",
             variant: "destructive",
           });
+          setLoading(false);
         }
       } else {
         setUserData(null);
+        setLoading(false);
       }
-      
-      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [toast]);
 
   const refreshUserData = async (userId = user?.uid) => {
     if (!userId) return;
@@ -230,9 +291,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
       }
-      
-      // Refresh user data
-      await refreshUserData();
       
       toast({
         title: "Recycling Recorded!",
