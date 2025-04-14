@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Filter, ShoppingCart, Heart, Eye, Tag, Star, AlertCircle, Award, SlidersHorizontal, LayoutGrid, List, BookOpen } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { useUser } from '@/contexts/UserContext';
+import { useCart } from '@/components/cart/CartContext';
+import CartDrawer from '@/components/cart/CartDrawer';
 
 // Product categories
 const categories = [
@@ -197,18 +199,11 @@ const Marketplace = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState("All Products");
   const [viewMode, setViewMode] = useState('grid');
-  const [cart, setCart] = useState<number[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const { toast } = useToast();
   const { userData } = useUser();
-
-  const addToCart = (productId: number) => {
-    setCart([...cart, productId]);
-    toast({
-      title: "Added to Cart",
-      description: "Item has been added to your shopping cart",
-    });
-  };
+  const { addToCart, totalItems } = useCart();
 
   const toggleFavorite = (productId: number) => {
     if (favorites.includes(productId)) {
@@ -237,7 +232,25 @@ const Marketplace = () => {
   return (
     <div className="flex flex-col min-h-screen bg-background animate-fade-in">
       <div className="eco-container py-8">
-        <h1 className="text-3xl font-bold mb-6">Eco Marketplace</h1>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-bold">Eco Marketplace</h1>
+          <Button 
+            variant="outline" 
+            className="relative"
+            onClick={() => setIsCartOpen(true)}
+          >
+            <ShoppingCart className="h-5 w-5 mr-2" />
+            <span>Cart</span>
+            {totalItems > 0 && (
+              <span className="absolute -top-2 -right-2 bg-eco-green text-white rounded-full h-5 w-5 flex items-center justify-center text-xs">
+                {totalItems}
+              </span>
+            )}
+          </Button>
+        </div>
+        
+        {/* Cart drawer */}
+        <CartDrawer open={isCartOpen} onOpenChange={setIsCartOpen} />
         
         {/* Info banner */}
         <Card className="mb-8 bg-eco-green/10 border-eco-green">
@@ -303,7 +316,7 @@ const Marketplace = () => {
                 <CardFooter className="pt-2 flex gap-2">
                   <Button 
                     className="w-full bg-eco-green hover:bg-eco-green-dark"
-                    onClick={() => addToCart(product.id)}
+                    onClick={() => addToCart(product)}
                   >
                     <ShoppingCart className="h-4 w-4 mr-2" /> Add to Cart
                   </Button>
@@ -437,7 +450,7 @@ const Marketplace = () => {
                       <CardFooter className="pt-2">
                         <Button 
                           className="w-full bg-eco-green hover:bg-eco-green-dark"
-                          onClick={() => addToCart(product.id)}
+                          onClick={() => addToCart(product)}
                         >
                           <ShoppingCart className="h-4 w-4 mr-2" /> Add to Cart
                         </Button>
@@ -491,7 +504,7 @@ const Marketplace = () => {
                               <span className="text-sm text-eco-green font-medium">{product.ecoPointsPrice} Points</span>
                             </div>
                             <Button 
-                              onClick={() => addToCart(product.id)}
+                              onClick={() => addToCart(product)}
                               className="bg-eco-green hover:bg-eco-green-dark"
                             >
                               <ShoppingCart className="h-4 w-4 mr-2" /> Add to Cart
