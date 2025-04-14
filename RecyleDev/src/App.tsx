@@ -15,6 +15,7 @@ import OrderSuccess from "./pages/OrderSuccess";
 import CheckoutPage from "./pages/CheckoutPage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import DataLoader from "./components/DataLoader";
 import { UserProvider } from "./contexts/UserContext";
 import { CartProvider } from "./components/cart/CartContext";
 
@@ -45,6 +46,7 @@ const App = () => (
                 </Routes>
               </main>
               <Footer />
+              <DataLoader />
             </div>
           </BrowserRouter>
         </CartProvider>
