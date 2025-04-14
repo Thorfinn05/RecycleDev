@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/contexts/UserContext';
@@ -11,7 +12,8 @@ import {
   deleteDoc,
   arrayUnion,
   arrayRemove,
-  Timestamp
+  Timestamp,
+  writeBatch
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
@@ -69,6 +71,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     
     setIsLoading(true);
+    console.log("Setting up cart listener for user:", user.uid);
     
     // Set up real-time listener for the user's cart
     try {
@@ -91,6 +94,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           cartItems.push(doc.data() as CartItem);
         });
         
+        console.log("Cart updated:", cartItems.length, "items");
         setCart(cartItems);
         setIsLoading(false);
       }, (error) => {
@@ -115,13 +119,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!user && cart.length > 0) {
       localStorage.setItem('cart', JSON.stringify(cart));
+      console.log("Cart saved to localStorage", cart.length, "items");
     }
   }, [cart, user]);
   
   // Add item to cart
   const addToCart = async (product: any, quantity = 1) => {
+    console.log("Adding to cart:", product, "quantity:", quantity);
     try {
       if (!product || !product.id) {
+        console.error("Invalid product data:", product);
         toast({
           title: "Error",
           description: "Invalid product data",
@@ -142,9 +149,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (user) {
         // For authenticated users, save to Firestore
         if (!db) {
+          console.error("Firestore instance is not available");
           throw new Error("Firestore instance is not available");
         }
         
+        console.log("Adding to Firestore cart for user:", user.uid);
         const cartItemRef = doc(db, "users", user.uid, "cart", item.id.toString());
         
         // Check if item already exists
@@ -156,15 +165,18 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           await updateDoc(cartItemRef, {
             quantity: existingItem.quantity + quantity
           });
+          console.log("Updated quantity for existing item in cart");
         } else {
           // Add new item
           await setDoc(cartItemRef, {
             ...item,
             addedAt: Timestamp.now()
           });
+          console.log("Added new item to cart");
         }
       } else {
         // For non-authenticated users, update local state
+        console.log("Adding to local storage cart");
         setCart(prevCart => {
           const existingItemIndex = prevCart.findIndex(i => i.id === item.id);
           
@@ -196,14 +208,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   
   // Remove item from cart
   const removeFromCart = async (productId: number) => {
+    console.log("Removing from cart, product ID:", productId);
     try {
       if (user) {
         // For authenticated users, remove from Firestore
         const cartItemRef = doc(db, "users", user.uid, "cart", productId.toString());
         await deleteDoc(cartItemRef);
+        console.log("Item removed from Firestore cart");
       } else {
         // For non-authenticated users, update local state
         setCart(prevCart => prevCart.filter(item => item.id !== productId));
+        console.log("Item removed from local storage cart");
       }
       
       toast({
@@ -222,6 +237,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   
   // Update item quantity
   const updateQuantity = async (productId: number, quantity: number) => {
+    console.log("Updating quantity for product ID:", productId, "to", quantity);
     try {
       if (quantity <= 0) {
         return removeFromCart(productId);
@@ -231,6 +247,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // For authenticated users, update in Firestore
         const cartItemRef = doc(db, "users", user.uid, "cart", productId.toString());
         await updateDoc(cartItemRef, { quantity });
+        console.log("Quantity updated in Firestore");
       } else {
         // For non-authenticated users, update local state
         setCart(prevCart => 
@@ -240,6 +257,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
               : item
           )
         );
+        console.log("Quantity updated in local storage");
       }
     } catch (error) {
       console.error("Error updating cart quantity:", error);
@@ -253,17 +271,24 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   
   // Clear entire cart
   const clearCart = async () => {
+    console.log("Clearing cart");
     try {
       if (user) {
         // Delete each item in the user's cart
-        const promises = cart.map(item => 
-          deleteDoc(doc(db, "users", user.uid, "cart", item.id.toString()))
-        );
-        await Promise.all(promises);
+        const batch = writeBatch(db);
+        
+        cart.forEach(item => {
+          const itemRef = doc(db, "users", user.uid, "cart", item.id.toString());
+          batch.delete(itemRef);
+        });
+        
+        await batch.commit();
+        console.log("Firestore cart cleared with batch operation");
       } else {
         // For non-authenticated users, just clear the local state
         setCart([]);
         localStorage.removeItem('cart');
+        console.log("Local storage cart cleared");
       }
       
       toast({
