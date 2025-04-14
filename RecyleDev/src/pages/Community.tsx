@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useRef } from 'react';
 import { MessageSquare, Heart, Share2, Image, Send, Filter, Trash2, User, Calendar, MapPin, Award, Zap, BookOpen, Users, TrendingUp, Globe, RefreshCw, Play } from 'lucide-react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -205,40 +206,58 @@ const Community = () => {
   const { toast } = useToast();
   const { user, userData, refreshUserData } = useUser();
 
+  // Fix for loading community posts
   useEffect(() => {
-    const postsRef = collection(db, "posts");
-    const postsQuery = query(postsRef, orderBy("timestamp", "desc"), limit(20));
-    
-    const unsubscribe = onSnapshot(postsQuery, (snapshot) => {
-      const postsList: Post[] = [];
-      snapshot.forEach((doc) => {
-        const data = doc.data();
-        postsList.push({
-          id: doc.id,
-          userId: data.userId,
-          user: data.user,
-          content: data.content,
-          image: data.image,
-          plasticType: data.plasticType,
-          likes: data.likes || 0,
-          comments: data.comments || 0,
-          timestamp: data.timestamp?.toDate() || new Date(),
-        });
-      });
-      
-      setPosts(postsList);
-      setLoadingPosts(false);
-    }, (error) => {
-      console.error("Error getting posts:", error);
+    if (!db) {
+      console.error("Firestore instance is not available");
       toast({
-        title: "Error",
-        description: "Failed to load community posts",
+        title: "Connection Error",
+        description: "Could not connect to the database. Please try again later.",
         variant: "destructive",
       });
       setLoadingPosts(false);
-    });
+      return;
+    }
     
-    return () => unsubscribe();
+    try {
+      const postsRef = collection(db, "posts");
+      const postsQuery = query(postsRef, orderBy("timestamp", "desc"), limit(20));
+      
+      const unsubscribe = onSnapshot(postsQuery, (snapshot) => {
+        const postsList: Post[] = [];
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          postsList.push({
+            id: doc.id,
+            userId: data.userId,
+            user: data.user,
+            content: data.content,
+            image: data.image,
+            plasticType: data.plasticType,
+            likes: data.likes || 0,
+            comments: data.comments || 0,
+            timestamp: data.timestamp?.toDate() || new Date(),
+          });
+        });
+        
+        setPosts(postsList);
+        setLoadingPosts(false);
+        console.log("Posts loaded:", postsList.length);
+      }, (error) => {
+        console.error("Error getting posts:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load community posts. Please refresh the page.",
+          variant: "destructive",
+        });
+        setLoadingPosts(false);
+      });
+      
+      return () => unsubscribe();
+    } catch (error) {
+      console.error("Error setting up posts listener:", error);
+      setLoadingPosts(false);
+    }
   }, [toast]);
 
   const handlePostSubmit = async (e: React.FormEvent) => {
@@ -275,12 +294,13 @@ const Community = () => {
         imageURL = await getDownloadURL(storageRef);
       }
       
+      // Fix for creating posts - add explicit defaults and error handling
       const newPostData = {
         userId: user.uid,
         user: {
           name: user.displayName || 'Anonymous User',
           avatar: user.photoURL || 'https://i.pravatar.cc/150?img=5',
-          handle: `@${user.displayName?.toLowerCase().replace(/\s+/g, '_') || 'user'}`
+          handle: `@${(user.displayName || 'user').toLowerCase().replace(/\s+/g, '_')}`
         },
         content: newPostText,
         image: imageURL,
@@ -290,7 +310,8 @@ const Community = () => {
         timestamp: serverTimestamp()
       };
 
-      await addDoc(collection(db, "posts"), newPostData);
+      const docRef = await addDoc(collection(db, "posts"), newPostData);
+      console.log("Post created with ID:", docRef.id);
       
       setNewPostText('');
       setNewPostImage(null);
