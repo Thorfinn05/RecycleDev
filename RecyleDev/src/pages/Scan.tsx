@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { Upload, Camera, Image, Trash2, FileQuestion, Info, Check, X, Loader2 } from 'lucide-react';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { Upload, Camera, Image as ImageIcon, Trash2, FileQuestion, Info, Check, X, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { identifyPlastic, GeminiResponse } from '@/services/geminiService';
-import { useUser } from '../contexts/UserContext';
+import { useUser } from '@/contexts/UserContext';
 import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,8 +63,12 @@ const Scan = () => {
   const [uploading, setUploading] = useState<boolean>(false);
   const [scanning, setScanning] = useState<boolean>(false);
   const [result, setResult] = useState<GeminiResponse | null>(null);
+  const [isUsingCamera, setIsUsingCamera] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<string>('upload');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
-  const { user, loading, addRecyclingItem } = useUser();
+  const { user, loading, addRecyclingItem, userData, refreshUserData } = useUser();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -71,6 +76,82 @@ const Scan = () => {
       navigate('/login');
     }
   }, [user, loading, navigate]);
+
+  useEffect(() => {
+    // When camera tab is selected, initialize camera if available
+    if (activeTab === 'camera') {
+      initCamera();
+    } else {
+      stopCamera();
+    }
+    
+    return () => {
+      stopCamera();
+    };
+  }, [activeTab]);
+
+  const initCamera = async () => {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast({
+          title: "Camera not supported",
+          description: "Your browser doesn't support camera access",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment' } 
+      });
+      
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        setIsUsingCamera(true);
+      }
+    } catch (error) {
+      console.error("Error accessing camera:", error);
+      toast({
+        title: "Camera access failed",
+        description: "Could not access your camera. Please check permissions.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const tracks = (videoRef.current.srcObject as MediaStream).getTracks();
+      tracks.forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+      setIsUsingCamera(false);
+    }
+  };
+
+  const captureImage = () => {
+    if (!videoRef.current || !canvasRef.current) return;
+    
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    
+    // Draw the video frame to the canvas
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    
+    // Convert canvas to data URL and set as selected image
+    const imageData = canvas.toDataURL('image/jpeg');
+    setSelectedImage(imageData);
+    setResult(null);
+    
+    // Switch back to upload tab to display the captured image
+    setActiveTab('upload');
+    stopCamera();
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -128,12 +209,11 @@ const Scan = () => {
         title: "Scan Complete",
         description: `Identified as ${scanResult.plasticType} plastic`,
       });
-    } catch (error: unknown) {
+    } catch (error: any) {
       console.error("Error scanning image:", error);
-      const errorMessage = error instanceof Error ? error.message : "Failed to analyze the image";
       toast({
         title: "Scan Failed",
-        description: errorMessage,
+        description: error.message || "Failed to analyze the image",
         variant: "destructive",
       });
     } finally {
@@ -142,13 +222,20 @@ const Scan = () => {
   };
 
   const saveToHistory = async () => {
-    if (!result || !selectedImage) return;
+    if (!result || !selectedImage || !user) {
+      toast({
+        title: "Error",
+        description: "Unable to save scan to history",
+        variant: "destructive",
+      });
+      return;
+    }
     
     setUploading(true);
     
     try {
       const timestamp = new Date().getTime();
-      const storageRef = ref(storage, `recycling/${user?.uid}/${timestamp}.jpg`);
+      const storageRef = ref(storage, `recycling/${user.uid}/${timestamp}.jpg`);
       
       await uploadString(storageRef, selectedImage, 'data_url');
       
@@ -160,10 +247,17 @@ const Scan = () => {
         downloadURL
       );
       
+      // Refresh user data to update the recycling history
+      await refreshUserData();
+      
       toast({
         title: "Saved to History",
         description: "This item has been added to your recycling history",
       });
+      
+      // Reset the scan after successful save
+      setSelectedImage(null);
+      setResult(null);
     } catch (error) {
       console.error("Error saving to history:", error);
       toast({
@@ -181,7 +275,8 @@ const Scan = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <p>Loading...</p>
+        <Loader2 className="h-8 w-8 animate-spin text-eco-green" />
+        <p className="ml-2">Loading...</p>
       </div>
     );
   }
@@ -201,7 +296,7 @@ const Scan = () => {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Tabs defaultValue="upload">
+                <Tabs value={activeTab} onValueChange={setActiveTab} defaultValue="upload">
                   <TabsList className="mb-6">
                     <TabsTrigger value="upload" className="flex items-center">
                       <Upload className="h-4 w-4 mr-2" /> Upload
@@ -236,7 +331,7 @@ const Scan = () => {
                       ) : (
                         <div className="py-10">
                           <div className="flex justify-center mb-4">
-                            <Image className="h-12 w-12 text-gray-400" />
+                            <ImageIcon className="h-12 w-12 text-gray-400" />
                           </div>
                           <p className="text-gray-500 mb-4">Drag and drop an image here, or click to browse</p>
                           <label className="inline-block">
@@ -259,19 +354,38 @@ const Scan = () => {
                   </TabsContent>
                   
                   <TabsContent value="camera">
-                    <div className="text-center py-12 border-2 border-dashed rounded-lg">
-                      <Camera className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                      <p className="text-gray-500 mb-4">This feature would access your device's camera</p>
-                      <Button 
-                        variant="outline" 
-                        className="border-eco-green text-eco-green hover:bg-eco-green/10"
-                        onClick={() => toast({
-                          title: "Camera Feature",
-                          description: "The camera feature would be implemented with device access",
-                        })}
-                      >
-                        <Camera className="h-4 w-4 mr-2" /> Take Photo
-                      </Button>
+                    <div className="text-center border-2 border-dashed rounded-lg p-4">
+                      {isUsingCamera ? (
+                        <div className="space-y-4">
+                          <div className="relative max-w-md mx-auto">
+                            <video 
+                              ref={videoRef} 
+                              autoPlay 
+                              playsInline 
+                              className="w-full rounded-lg border"
+                            />
+                          </div>
+                          <Button 
+                            className="bg-eco-green hover:bg-eco-green-dark"
+                            onClick={captureImage}
+                          >
+                            <Camera className="h-4 w-4 mr-2" /> Capture Photo
+                          </Button>
+                          <canvas ref={canvasRef} className="hidden" />
+                        </div>
+                      ) : (
+                        <div className="py-8">
+                          <Camera className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                          <p className="text-gray-500 mb-4">Click below to access your device's camera</p>
+                          <Button 
+                            variant="outline" 
+                            className="border-eco-green text-eco-green hover:bg-eco-green/10"
+                            onClick={initCamera}
+                          >
+                            <Camera className="h-4 w-4 mr-2" /> Start Camera
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </TabsContent>
                 </Tabs>
