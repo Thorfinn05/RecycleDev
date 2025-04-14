@@ -21,9 +21,12 @@ import {
   where,
   doc,
   updateDoc,
-  increment
+  increment,
+  onSnapshot
 } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase';
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { storage } from '@/lib/firebase';
 import { formatDistanceToNow } from 'date-fns';
 
 const communityEvents = [
@@ -193,27 +196,50 @@ interface Post {
 }
 
 const Community = () => {
-  const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [newPostText, setNewPostText] = useState('');
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('feed');
+  const [loadingPosts, setLoadingPosts] = useState(true);
   const { toast } = useToast();
   const { user, userData, refreshUserData } = useUser();
 
   useEffect(() => {
-    const loadPosts = async () => {
-      try {
-        // In a real implementation, we would fetch posts from Firebase here
-        // For now, we'll just use the mock data
-        // This is where you'd implement the Firebase query
-      } catch (error) {
-        console.error("Error loading posts:", error);
-      }
-    };
-
-    loadPosts();
-  }, []);
+    const postsRef = collection(db, "posts");
+    const postsQuery = query(postsRef, orderBy("timestamp", "desc"), limit(20));
+    
+    const unsubscribe = onSnapshot(postsQuery, (snapshot) => {
+      const postsList: Post[] = [];
+      snapshot.forEach((doc) => {
+        const data = doc.data();
+        postsList.push({
+          id: doc.id,
+          userId: data.userId,
+          user: data.user,
+          content: data.content,
+          image: data.image,
+          plasticType: data.plasticType,
+          likes: data.likes || 0,
+          comments: data.comments || 0,
+          timestamp: data.timestamp?.toDate() || new Date(),
+        });
+      });
+      
+      setPosts(postsList);
+      setLoadingPosts(false);
+    }, (error) => {
+      console.error("Error getting posts:", error);
+      toast({
+        title: "Error",
+        description: "Failed to load community posts",
+        variant: "destructive",
+      });
+      setLoadingPosts(false);
+    });
+    
+    return () => unsubscribe();
+  }, [toast]);
 
   const handlePostSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,6 +265,16 @@ const Community = () => {
     setIsLoading(true);
     
     try {
+      let imageURL = newPostImage;
+      
+      if (newPostImage && newPostImage.startsWith('data:')) {
+        const timestamp = new Date().getTime();
+        const storageRef = ref(storage, `community/${user.uid}/${timestamp}.jpg`);
+        
+        await uploadString(storageRef, newPostImage, 'data_url');
+        imageURL = await getDownloadURL(storageRef);
+      }
+      
       const newPostData = {
         userId: user.uid,
         user: {
@@ -247,22 +283,15 @@ const Community = () => {
           handle: `@${user.displayName?.toLowerCase().replace(/\s+/g, '_') || 'user'}`
         },
         content: newPostText,
-        image: newPostImage,
+        image: imageURL,
         plasticType: extractPlasticType(newPostText),
         likes: 0,
         comments: 0,
         timestamp: serverTimestamp()
       };
 
-      const postRef = await addDoc(collection(db, "posts"), newPostData);
+      await addDoc(collection(db, "posts"), newPostData);
       
-      const newPost: Post = {
-        ...newPostData,
-        id: postRef.id,
-        timestamp: new Date(),
-      };
-      
-      setPosts([newPost, ...posts]);
       setNewPostText('');
       setNewPostImage(null);
       
@@ -314,15 +343,34 @@ const Community = () => {
     }
   };
 
-  const handleLike = (postId: string) => {
-    setPosts(posts.map(post => 
-      post.id === postId ? { ...post, likes: post.likes + 1 } : post
-    ));
-
-    toast({
-      title: "Post liked",
-      description: "You liked this post",
-    });
+  const handleLike = async (postId: string) => {
+    try {
+      if (!user) {
+        toast({
+          title: "Login required",
+          description: "Please login to like posts",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const postRef = doc(db, "posts", postId);
+      await updateDoc(postRef, {
+        likes: increment(1)
+      });
+      
+      toast({
+        title: "Post liked",
+        description: "You liked this post",
+      });
+    } catch (error) {
+      console.error("Error liking post:", error);
+      toast({
+        title: "Error",
+        description: "Failed to like the post",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleRemoveImage = () => {
@@ -436,71 +484,91 @@ const Community = () => {
                   </Button>
                 </div>
 
-                <div className="space-y-6">
-                  {posts.map((post) => (
-                    <Card key={post.id} className="overflow-hidden">
-                      <CardContent className="p-0">
-                        <div className="p-4 flex items-center space-x-3">
-                          <Avatar>
-                            <AvatarImage src={post.user.avatar} alt={post.user.name} />
-                            <AvatarFallback>{post.user.name.charAt(0)}</AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">{post.user.name}</div>
-                            <div className="text-sm text-gray-500">{post.user.handle} • {formatPostTime(post.timestamp)}</div>
-                          </div>
+                {loadingPosts ? (
+                  <div className="flex justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-eco-green"></div>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {posts.length > 0 ? (
+                      posts.map((post) => (
+                        <Card key={post.id} className="overflow-hidden">
+                          <CardContent className="p-0">
+                            <div className="p-4 flex items-center space-x-3">
+                              <Avatar>
+                                <AvatarImage src={post.user.avatar} alt={post.user.name} />
+                                <AvatarFallback>{post.user.name.charAt(0)}</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <div className="font-medium">{post.user.name}</div>
+                                <div className="text-sm text-gray-500">{post.user.handle} • {formatPostTime(post.timestamp)}</div>
+                              </div>
+                            </div>
+                            
+                            <div className="px-4 pb-3">
+                              <p className="whitespace-pre-line mb-3">{post.content}</p>
+                              {post.plasticType && plasticTypes[post.plasticType as keyof typeof plasticTypes] && (
+                                <span className={`inline-block ${plasticTypes[post.plasticType as keyof typeof plasticTypes]?.color || 'bg-gray-200'} bg-opacity-20 text-xs px-2 py-1 rounded-full mb-3`}>
+                                  {post.plasticType}
+                                </span>
+                              )}
+                            </div>
+                            
+                            {post.image && (
+                              <div className="mb-3">
+                                <img 
+                                  src={post.image} 
+                                  alt="Post content" 
+                                  className="w-full object-cover max-h-96" 
+                                />
+                              </div>
+                            )}
+                          </CardContent>
+                          
+                          <CardFooter className="p-4 border-t flex justify-between">
+                            <Button 
+                              variant="ghost" 
+                              size="sm"
+                              className="text-gray-600"
+                              onClick={() => handleLike(post.id)}
+                            >
+                              <Heart className={`h-4 w-4 mr-1 ${post.likes > 0 ? 'fill-red-500 text-red-500' : ''}`} /> 
+                              {post.likes}
+                            </Button>
+                            <Button variant="ghost" size="sm" className="text-gray-600">
+                              <MessageSquare className="h-4 w-4 mr-1" /> {post.comments}
+                            </Button>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-gray-600"
+                              onClick={() => {
+                                const url = `${window.location.origin}/community?post=${post.id}`;
+                                navigator.clipboard.writeText(url);
+                                toast({
+                                  title: "Post shared",
+                                  description: "Post link copied to clipboard",
+                                });
+                              }}
+                            >
+                              <Share2 className="h-4 w-4 mr-1" /> Share
+                            </Button>
+                          </CardFooter>
+                        </Card>
+                      ))
+                    ) : (
+                      <Card className="p-8 text-center">
+                        <div className="text-gray-400 mb-4">
+                          <MessageSquare className="h-12 w-12 mx-auto" />
                         </div>
-                        
-                        <div className="px-4 pb-3">
-                          <p className="whitespace-pre-line mb-3">{post.content}</p>
-                          {post.plasticType && (
-                            <span className={`inline-block ${plasticTypes[post.plasticType as keyof typeof plasticTypes]?.color || 'bg-gray-200'} bg-opacity-20 text-xs px-2 py-1 rounded-full mb-3`}>
-                              {post.plasticType}
-                            </span>
-                          )}
-                        </div>
-                        
-                        {post.image && (
-                          <div className="mb-3">
-                            <img 
-                              src={post.image} 
-                              alt="Post content" 
-                              className="w-full object-cover max-h-96" 
-                            />
-                          </div>
-                        )}
-                      </CardContent>
-                      
-                      <CardFooter className="p-4 border-t flex justify-between">
-                        <Button 
-                          variant="ghost" 
-                          size="sm"
-                          className="text-gray-600"
-                          onClick={() => handleLike(post.id)}
-                        >
-                          <Heart className={`h-4 w-4 mr-1 ${post.likes > 0 ? 'fill-red-500 text-red-500' : ''}`} /> 
-                          {post.likes}
-                        </Button>
-                        <Button variant="ghost" size="sm" className="text-gray-600">
-                          <MessageSquare className="h-4 w-4 mr-1" /> {post.comments}
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          className="text-gray-600"
-                          onClick={() => {
-                            toast({
-                              title: "Post shared",
-                              description: "Post link copied to clipboard",
-                            });
-                          }}
-                        >
-                          <Share2 className="h-4 w-4 mr-1" /> Share
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  ))}
-                </div>
+                        <h3 className="text-lg font-medium mb-2">No Posts Yet</h3>
+                        <p className="text-gray-500 mb-4">
+                          Be the first to share your recycling journey with the community!
+                        </p>
+                      </Card>
+                    )}
+                  </div>
+                )}
               </div>
               
               <div className="space-y-6">
