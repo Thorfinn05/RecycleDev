@@ -67,6 +67,7 @@ const Scan = () => {
   const [activeTab, setActiveTab] = useState<string>('upload');
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { user, loading, addRecyclingItem, userData, refreshUserData } = useUser();
   const navigate = useNavigate();
@@ -134,6 +135,16 @@ const Scan = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     
+    // Make sure video is playing before capturing
+    if (video.readyState !== 4) {
+      toast({
+        title: "Camera not ready",
+        description: "Please wait for camera to initialize fully",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     
@@ -144,25 +155,60 @@ const Scan = () => {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     
     // Convert canvas to data URL and set as selected image
-    const imageData = canvas.toDataURL('image/jpeg');
-    setSelectedImage(imageData);
-    setResult(null);
-    
-    // Switch back to upload tab to display the captured image
-    setActiveTab('upload');
-    stopCamera();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
+    try {
+      const imageData = canvas.toDataURL('image/jpeg');
+      setSelectedImage(imageData);
       setResult(null);
       
-      const reader = new FileReader();
-      reader.onload = () => {
-        setSelectedImage(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+      // Switch back to upload tab to display the captured image
+      setActiveTab('upload');
+      stopCamera();
+    } catch (error) {
+      console.error("Error capturing image:", error);
+      toast({
+        title: "Capture failed",
+        description: "Failed to capture image from camera",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Fix for file browsing
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Invalid file type",
+        description: "Please upload an image file",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setResult(null);
+    
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (event.target?.result) {
+        setSelectedImage(event.target.result as string);
+      }
+    };
+    reader.onerror = () => {
+      toast({
+        title: "Error",
+        description: "Failed to read the image file",
+        variant: "destructive",
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Trigger file input click
+  const openFileBrowser = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
     }
   };
 
@@ -221,6 +267,7 @@ const Scan = () => {
     }
   };
 
+  // Fixed saveToHistory function
   const saveToHistory = async () => {
     if (!result || !selectedImage || !user) {
       toast({
@@ -334,20 +381,24 @@ const Scan = () => {
                             <ImageIcon className="h-12 w-12 text-gray-400" />
                           </div>
                           <p className="text-gray-500 mb-4">Drag and drop an image here, or click to browse</p>
-                          <label className="inline-block">
-                            <input 
-                              type="file" 
-                              accept="image/*"
-                              onChange={handleFileChange}
-                              className="hidden" 
-                            />
-                            <Button 
-                              variant="outline" 
-                              className="border-eco-green text-eco-green hover:bg-eco-green/10"
-                            >
-                              Browse Files
-                            </Button>
-                          </label>
+                          
+                          {/* Fixed file input for browsing */}
+                          <input 
+                            ref={fileInputRef}
+                            type="file" 
+                            accept="image/*"
+                            onChange={handleFileChange}
+                            className="hidden" 
+                            id="file-upload"
+                          />
+                          
+                          <Button 
+                            variant="outline" 
+                            className="border-eco-green text-eco-green hover:bg-eco-green/10"
+                            onClick={openFileBrowser}
+                          >
+                            Browse Files
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -361,7 +412,8 @@ const Scan = () => {
                             <video 
                               ref={videoRef} 
                               autoPlay 
-                              playsInline 
+                              playsInline
+                              muted
                               className="w-full rounded-lg border"
                             />
                           </div>
