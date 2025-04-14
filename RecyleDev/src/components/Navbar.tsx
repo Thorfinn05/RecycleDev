@@ -1,16 +1,20 @@
 
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, Recycle, Camera, Users, ShoppingBag, User } from 'lucide-react';
+import { Menu, X, Recycle, Camera, Users, ShoppingBag, User, ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useUser } from '@/contexts/UserContext';
+import { useCart } from '@/components/cart/CartContext';
+import CartDrawer from '@/components/cart/CartDrawer';
 
 const Navbar = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useUser();
+  const { totalItems } = useCart();
 
   const isActive = (path: string) => {
     return location.pathname === path;
@@ -56,6 +60,20 @@ const Navbar = () => {
                   {link.name}
                 </Link>
               ))}
+              
+              {/* Shopping Cart Button */}
+              <button
+                onClick={() => setIsCartOpen(true)}
+                className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors relative text-gray-600 hover:bg-eco-green-light/10 hover:text-eco-green-dark`}
+              >
+                <ShoppingCart size={20} className="mr-2" />
+                Cart
+                {totalItems > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-eco-green text-white rounded-full h-5 w-5 flex items-center justify-center text-xs">
+                    {totalItems}
+                  </span>
+                )}
+              </button>
               
               {/* Profile button */}
               <button
@@ -119,6 +137,23 @@ const Navbar = () => {
               </Link>
             ))}
             
+            {/* Shopping Cart Button for mobile */}
+            <button
+              onClick={() => {
+                setIsCartOpen(true);
+                setMobileMenuOpen(false);
+              }}
+              className={`flex items-center px-3 py-2 rounded-md text-base font-medium w-full text-left relative text-gray-600 hover:bg-eco-green-light/10 hover:text-eco-green-dark`}
+            >
+              <ShoppingCart size={20} className="mr-3" />
+              Cart
+              {totalItems > 0 && (
+                <span className="absolute top-2 left-8 bg-eco-green text-white rounded-full h-5 w-5 flex items-center justify-center text-xs">
+                  {totalItems}
+                </span>
+              )}
+            </button>
+            
             {/* Profile button for mobile */}
             <button
               onClick={handleProfileClick}
@@ -143,6 +178,9 @@ const Navbar = () => {
           </div>
         </div>
       )}
+      
+      {/* Cart Drawer */}
+      <CartDrawer open={isCartOpen} onOpenChange={setIsCartOpen} />
     </nav>
   );
 };
