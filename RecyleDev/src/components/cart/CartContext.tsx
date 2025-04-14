@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/contexts/UserContext';
@@ -72,27 +71,44 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     
     // Set up real-time listener for the user's cart
-    const cartRef = collection(db, "users", user.uid, "cart");
-    
-    const unsubscribe = onSnapshot(cartRef, (snapshot) => {
-      const cartItems: CartItem[] = [];
-      snapshot.forEach((doc) => {
-        cartItems.push(doc.data() as CartItem);
+    try {
+      if (!db) {
+        console.error("Firestore instance is not available");
+        toast({
+          title: "Connection Error",
+          description: "Could not connect to the database",
+          variant: "destructive",
+        });
+        setIsLoading(false);
+        return;
+      }
+      
+      const cartRef = collection(db, "users", user.uid, "cart");
+      
+      const unsubscribe = onSnapshot(cartRef, (snapshot) => {
+        const cartItems: CartItem[] = [];
+        snapshot.forEach((doc) => {
+          cartItems.push(doc.data() as CartItem);
+        });
+        
+        setCart(cartItems);
+        setIsLoading(false);
+      }, (error) => {
+        console.error("Error getting cart:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load your shopping cart",
+          variant: "destructive",
+        });
+        setIsLoading(false);
       });
       
-      setCart(cartItems);
+      return () => unsubscribe();
+    } catch (error) {
+      console.error("Error setting up cart listener:", error);
       setIsLoading(false);
-    }, (error) => {
-      console.error("Error getting cart:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load your shopping cart",
-        variant: "destructive",
-      });
-      setIsLoading(false);
-    });
-    
-    return () => unsubscribe();
+      return () => {};
+    }
   }, [user, toast]);
   
   // Save cart to local storage when it changes (for non-authenticated users)
@@ -105,17 +121,30 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Add item to cart
   const addToCart = async (product: any, quantity = 1) => {
     try {
+      if (!product || !product.id) {
+        toast({
+          title: "Error",
+          description: "Invalid product data",
+          variant: "destructive",
+        });
+        return;
+      }
+      
       const item: CartItem = {
         id: product.id,
         name: product.name,
         price: product.price,
-        ecoPointsPrice: product.ecoPointsPrice,
+        ecoPointsPrice: product.ecoPointsPrice || 0,
         quantity,
         image: product.image
       };
       
       if (user) {
         // For authenticated users, save to Firestore
+        if (!db) {
+          throw new Error("Firestore instance is not available");
+        }
+        
         const cartItemRef = doc(db, "users", user.uid, "cart", item.id.toString());
         
         // Check if item already exists
@@ -159,7 +188,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error("Error adding to cart:", error);
       toast({
         title: "Error",
-        description: "Failed to add item to cart",
+        description: "Failed to add item to cart. Please try again.",
         variant: "destructive",
       });
     }
