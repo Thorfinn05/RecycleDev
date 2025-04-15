@@ -1,4 +1,3 @@
-
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/contexts/UserContext';
@@ -40,15 +39,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { toast } = useToast();
   const { user } = useUser();
   
-  // Calculate cart totals
   const totalItems = cart.reduce((total, item) => total + item.quantity, 0);
   const subtotal = cart.reduce((total, item) => total + (item.price * item.quantity), 0);
   const totalEcoPoints = cart.reduce((total, item) => total + (item.ecoPointsPrice * item.quantity), 0);
   
-  // Set up listeners for the cart when the user changes
   useEffect(() => {
     if (!user) {
-      // If no user, use local storage cart
       const savedCart = localStorage.getItem('cart');
       if (savedCart) {
         try {
@@ -65,14 +61,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     
     setIsLoading(true);
-    console.log("Setting up cart listener for user:", user.uid);
     
-    // Set up real-time listener for the user's cart
     const fetchCart = async () => {
       try {
         const cartItems = await fetchUserCart(user.uid);
         
-        // Transform the data structure to match our CartItem interface
         const transformedItems = cartItems.map(item => ({
           id: item.product_id,
           name: item.name,
@@ -97,8 +90,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     fetchCart();
     
-    // Set up real-time subscription for cart changes
-    const subscription = supabase
+    const channel = supabase
       .channel('cart-changes')
       .on('postgres_changes', { 
         event: '*', 
@@ -111,19 +103,16 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .subscribe();
     
     return () => {
-      subscription.unsubscribe();
+      supabase.removeChannel(channel);
     };
   }, [user, toast]);
   
-  // Save cart to local storage when it changes (for non-authenticated users)
   useEffect(() => {
     if (!user && cart.length > 0) {
       localStorage.setItem('cart', JSON.stringify(cart));
-      console.log("Cart saved to localStorage", cart.length, "items");
     }
   }, [cart, user]);
   
-  // Add item to cart
   const addToCart = async (product: any, quantity = 1) => {
     console.log("Adding to cart:", product, "quantity:", quantity);
     try {
@@ -147,25 +136,28 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       
       if (user) {
-        // For authenticated users, save to Supabase
-        await addCartItem(user.uid, item);
+        await addCartItem(user.uid, {
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          ecoPointsPrice: product.ecoPointsPrice || 0,
+          quantity,
+          image: product.image
+        });
         console.log("Added to Supabase cart");
       } else {
-        // For non-authenticated users, update local state
-        console.log("Adding to local storage cart");
         setCart(prevCart => {
           const existingItemIndex = prevCart.findIndex(i => i.id === item.id);
           
           if (existingItemIndex >= 0) {
-            // Update existing item
             const updatedCart = [...prevCart];
             updatedCart[existingItemIndex].quantity += quantity;
             return updatedCart;
           } else {
-            // Add new item
             return [...prevCart, item];
           }
         });
+        console.log("Adding to local storage cart");
       }
       
       toast({
@@ -182,16 +174,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   
-  // Remove item from cart
   const removeFromCart = async (productId: number) => {
     console.log("Removing from cart, product ID:", productId);
     try {
       if (user) {
-        // For authenticated users, remove from Supabase
         await removeCartItem(user.uid, productId);
         console.log("Item removed from Supabase cart");
       } else {
-        // For non-authenticated users, update local state
         setCart(prevCart => prevCart.filter(item => item.id !== productId));
         console.log("Item removed from local storage cart");
       }
@@ -210,7 +199,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   
-  // Update item quantity
   const updateQuantity = async (productId: number, quantity: number) => {
     console.log("Updating quantity for product ID:", productId, "to", quantity);
     try {
@@ -219,11 +207,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       
       if (user) {
-        // For authenticated users, update in Supabase
         await updateCartItemQuantity(user.uid, productId, quantity);
         console.log("Quantity updated in Supabase");
       } else {
-        // For non-authenticated users, update local state
         setCart(prevCart => 
           prevCart.map(item => 
             item.id === productId 
@@ -243,16 +229,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
   
-  // Clear entire cart
   const clearCart = async () => {
     console.log("Clearing cart");
     try {
       if (user) {
-        // Clear items from Supabase
         await clearUserCart(user.uid);
         console.log("Supabase cart cleared");
       } else {
-        // For non-authenticated users, just clear the local state
         setCart([]);
         localStorage.removeItem('cart');
         console.log("Local storage cart cleared");

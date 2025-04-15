@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload, Camera, Image as ImageIcon, Trash2, FileQuestion, Info, Check, X, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/lib/supabase';
+import { v4 as uuidv4 } from 'uuid';
 
 const plasticTypes = {
   'PET': {
@@ -266,7 +266,7 @@ const Scan = () => {
     }
   };
 
-  // Updated to use Supabase storage instead of Firebase
+  // Updated saveToHistory function to use Supabase
   const saveToHistory = async () => {
     if (!result || !selectedImage || !user) {
       toast({
@@ -281,7 +281,7 @@ const Scan = () => {
     
     try {
       const timestamp = new Date().getTime();
-      const filePath = `recycling/${user.uid}/${timestamp}.jpg`;
+      const filePath = `${user.uid}/${timestamp}.jpg`;
       
       // Convert data URL to blob
       const base64Data = selectedImage.split(',')[1];
@@ -304,18 +304,112 @@ const Scan = () => {
       
       const downloadURL = urlData.publicUrl;
       
-      await addRecyclingItem(
-        result.plasticType,
-        result.recyclable,
-        downloadURL
-      );
+      // Add to recycling history in Supabase
+      const { error: insertError } = await supabase
+        .from('recycling_history')
+        .insert({
+          id: uuidv4(),
+          user_id: user.uid,
+          plastic_type: result.plasticType,
+          recyclable: result.recyclable,
+          image_url: downloadURL,
+          date: new Date().toISOString()
+        });
+        
+      if (insertError) throw insertError;
       
-      // Refresh user data to update the recycling history
+      // Update user stats
+      let pointsEarned = 10;
+      let co2Saved = 1;
+      
+      if (result.plasticType === "PET") {
+        pointsEarned = 15;
+        co2Saved = 1.2;
+      } else if (result.plasticType === "HDPE") {
+        pointsEarned = 20;
+        co2Saved = 1.5;
+      }
+      
+      // Get current user data
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('totalItemsRecycled, ecoPoints, co2Saved, weeklyItems, badges, availableCoupons')
+        .eq('id', user.uid)
+        .single();
+        
+      if (userError && userError.code !== 'PGRST116') throw userError;
+      
+      const totalItemsRecycled = (userData?.totalItemsRecycled || 0) + 1;
+      const ecoPoints = (userData?.ecoPoints || 0) + pointsEarned;
+      const totalCo2Saved = (userData?.co2Saved || 0) + co2Saved;
+      const weeklyItems = (userData?.weeklyItems || 0) + 1;
+      
+      // Update user data
+      const { error: updateError } = await supabase
+        .from('users')
+        .upsert({
+          id: user.uid,
+          totalItemsRecycled,
+          ecoPoints,
+          co2Saved: totalCo2Saved,
+          weeklyItems
+        });
+        
+      if (updateError) throw updateError;
+      
+      // Check for badge achievements
+      if (userData?.badges) {
+        const badges = userData.badges;
+        let badgeEarned = false;
+        let availableCoupons = userData.availableCoupons || 0;
+        
+        if (!badges[0].earned && totalItemsRecycled >= 10) {
+          badges[0].earned = true;
+          badgeEarned = true;
+          availableCoupons += 1;
+          toast({
+            title: "Badge Earned: Recycling Rookie!",
+            description: "You've recycled 10 items. Keep up the good work!",
+          });
+        }
+        
+        if (!badges[2].earned && totalItemsRecycled >= 20) {
+          badges[2].earned = true;
+          badgeEarned = true;
+          availableCoupons += 1;
+          toast({
+            title: "Badge Earned: Plastic Pro!",
+            description: "You've correctly identified 20 plastic types!",
+          });
+        }
+        
+        if (!badges[3].earned && totalCo2Saved >= 10) {
+          badges[3].earned = true;
+          badgeEarned = true;
+          availableCoupons += 1;
+          toast({
+            title: "Badge Earned: Earth Defender!",
+            description: "You've prevented 10kg of CO2 emissions!",
+          });
+        }
+        
+        if (badgeEarned) {
+          await supabase
+            .from('users')
+            .update({
+              badges,
+              availableCoupons
+            })
+            .eq('id', user.uid);
+        }
+      }
+      
+      // Refresh user data
       await refreshUserData();
       
       toast({
         title: "Saved to History",
-        description: "This item has been added to your recycling history",
+        description: `You earned ${pointsEarned} eco-points and saved ${co2Saved}kg of CO2!`,
       });
       
       // Reset the scan after successful save

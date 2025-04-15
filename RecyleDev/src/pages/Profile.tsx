@@ -17,7 +17,6 @@ const Profile = () => {
   const { user, loading, userData } = useUser();
   const navigate = useNavigate();
 
-  // Redirect if not logged in
   useEffect(() => {
     if (!loading && !user) {
       navigate('/login');
@@ -42,6 +41,10 @@ const Profile = () => {
     }
   };
 
+  const navigateToSettings = () => {
+    navigate('/settings');
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -50,7 +53,6 @@ const Profile = () => {
     );
   }
 
-  // Set user's info
   const userInfo = {
     name: user?.displayName || 'Eco User',
     email: user?.email || 'user@example.com',
@@ -64,17 +66,14 @@ const Profile = () => {
   const formatDate = (timestamp: any) => {
     if (!timestamp) return '';
     
-    // Handle both Firebase Timestamp and regular Date/string formats
     if (typeof timestamp === 'string') {
       return new Date(timestamp).toLocaleDateString();
     }
     
-    // Handle Firebase Timestamp with toDate method
     if (timestamp && typeof timestamp.toDate === 'function') {
       return timestamp.toDate().toLocaleDateString();
     }
     
-    // Fallback to direct Date object
     return new Date(timestamp).toLocaleDateString();
   };
 
@@ -82,9 +81,7 @@ const Profile = () => {
     <div className="flex flex-col min-h-screen bg-background animate-fade-in">
       <div className="eco-container py-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Profile sidebar */}
           <div className="space-y-6">
-            {/* Profile card */}
             <Card>
               <CardContent className="pt-6">
                 <div className="flex flex-col items-center text-center">
@@ -122,7 +119,6 @@ const Profile = () => {
               </CardContent>
             </Card>
 
-            {/* Stats card */}
             <Card>
               <CardHeader>
                 <CardTitle>Your Stats</CardTitle>
@@ -169,10 +165,13 @@ const Profile = () => {
               </CardContent>
             </Card>
 
-            {/* Account actions */}
             <Card>
               <CardContent className="pt-6 space-y-2">
-                <Button variant="outline" className="w-full justify-between">
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-between"
+                  onClick={navigateToSettings}
+                >
                   <div className="flex items-center">
                     <Settings className="h-4 w-4 mr-2" /> Settings
                   </div>
@@ -192,7 +191,6 @@ const Profile = () => {
             </Card>
           </div>
 
-          {/* Main content */}
           <div className="lg:col-span-2 space-y-6">
             <Tabs defaultValue="history">
               <TabsList className="mb-6">
