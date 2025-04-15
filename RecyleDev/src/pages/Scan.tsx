@@ -10,8 +10,7 @@ import { useUser } from '@/contexts/UserContext';
 import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { storage } from '@/lib/firebase';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { supabase } from '@/lib/supabase';
 
 const plasticTypes = {
   'PET': {
@@ -267,7 +266,7 @@ const Scan = () => {
     }
   };
 
-  // Fixed saveToHistory function
+  // Updated to use Supabase storage instead of Firebase
   const saveToHistory = async () => {
     if (!result || !selectedImage || !user) {
       toast({
@@ -282,11 +281,28 @@ const Scan = () => {
     
     try {
       const timestamp = new Date().getTime();
-      const storageRef = ref(storage, `recycling/${user.uid}/${timestamp}.jpg`);
+      const filePath = `recycling/${user.uid}/${timestamp}.jpg`;
       
-      await uploadString(storageRef, selectedImage, 'data_url');
+      // Convert data URL to blob
+      const base64Data = selectedImage.split(',')[1];
+      const blob = await fetch(`data:image/jpeg;base64,${base64Data}`).then(res => res.blob());
       
-      const downloadURL = await getDownloadURL(storageRef);
+      // Upload to Supabase Storage
+      const { data, error } = await supabase.storage
+        .from('scans')
+        .upload(filePath, blob, {
+          contentType: 'image/jpeg',
+          cacheControl: '3600'
+        });
+        
+      if (error) throw error;
+      
+      // Get the public URL
+      const { data: urlData } = supabase.storage
+        .from('scans')
+        .getPublicUrl(filePath);
+      
+      const downloadURL = urlData.publicUrl;
       
       await addRecyclingItem(
         result.plasticType,

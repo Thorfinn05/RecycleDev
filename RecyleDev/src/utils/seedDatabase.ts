@@ -1,6 +1,7 @@
 
-import { collection, addDoc, setDoc, doc, Timestamp, writeBatch } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { supabase } from '@/lib/supabase';
+import { v4 as uuidv4 } from 'uuid';
 
 // Demo users for community posts
 const demoUsers = [
@@ -36,6 +37,13 @@ const demoUsers = [
   }
 ];
 
+// Helper function to create ISO string dates for timestamps
+const getTimestampIso = (hoursAgo = 0) => {
+  const date = new Date();
+  date.setHours(date.getHours() - hoursAgo);
+  return date.toISOString();
+};
+
 // Demo community posts
 const demoPosts = [
   {
@@ -46,7 +54,7 @@ const demoPosts = [
     plasticType: 'PET',
     likes: 24,
     comments: 5,
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 2 * 60 * 60 * 1000)) // 2 hours ago
+    timestamp: getTimestampIso(2) // 2 hours ago
   },
   {
     userId: 'demo2',
@@ -56,7 +64,7 @@ const demoPosts = [
     plasticType: 'HDPE',
     likes: 57,
     comments: 12,
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 5 * 60 * 60 * 1000)) // 5 hours ago
+    timestamp: getTimestampIso(5) // 5 hours ago
   },
   {
     userId: 'demo3',
@@ -66,7 +74,7 @@ const demoPosts = [
     plasticType: 'Mixed',
     likes: 134,
     comments: 28,
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 24 * 60 * 60 * 1000)) // 1 day ago
+    timestamp: getTimestampIso(24) // 1 day ago
   },
   {
     userId: 'demo4',
@@ -76,7 +84,7 @@ const demoPosts = [
     plasticType: null,
     likes: 89,
     comments: 15,
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000)) // 2 days ago
+    timestamp: getTimestampIso(48) // 2 days ago
   },
   {
     userId: 'demo5',
@@ -86,7 +94,7 @@ const demoPosts = [
     plasticType: 'Mixed',
     likes: 201,
     comments: 42,
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)) // 3 days ago
+    timestamp: getTimestampIso(72) // 3 days ago
   }
 ];
 
@@ -193,8 +201,8 @@ const demoOrders = [
       zip: '90210'
     },
     status: 'delivered',
-    createdAt: Timestamp.fromDate(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)), // 30 days ago
-    updatedAt: Timestamp.fromDate(new Date(Date.now() - 25 * 24 * 60 * 60 * 1000)) // 25 days ago
+    createdAt: getTimestampIso(30 * 24), // 30 days ago
+    updatedAt: getTimestampIso(25 * 24) // 25 days ago
   },
   {
     id: 'ord002',
@@ -219,8 +227,8 @@ const demoOrders = [
       zip: '90210'
     },
     status: 'delivered',
-    createdAt: Timestamp.fromDate(new Date(Date.now() - 15 * 24 * 60 * 60 * 1000)), // 15 days ago
-    updatedAt: Timestamp.fromDate(new Date(Date.now() - 12 * 24 * 60 * 60 * 1000)) // 12 days ago
+    createdAt: getTimestampIso(15 * 24), // 15 days ago
+    updatedAt: getTimestampIso(12 * 24) // 12 days ago
   },
   {
     id: 'ord003',
@@ -245,8 +253,8 @@ const demoOrders = [
       zip: '90210'
     },
     status: 'shipped',
-    createdAt: Timestamp.fromDate(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000)), // 3 days ago
-    updatedAt: Timestamp.fromDate(new Date(Date.now() - 1 * 24 * 60 * 60 * 1000)) // 1 day ago
+    createdAt: getTimestampIso(3 * 24), // 3 days ago
+    updatedAt: getTimestampIso(1 * 24) // 1 day ago
   }
 ];
 
@@ -254,19 +262,20 @@ const demoOrders = [
 export const seedCommunityPosts = async () => {
   try {
     console.log("Starting to seed community posts...");
-    const postsRef = collection(db, "posts");
     
-    // Use a batch for multiple writes
-    const batch = writeBatch(db);
-    
-    // Add each demo post
+    // Using Supabase to add posts
     for (let i = 0; i < demoPosts.length; i++) {
-      const postRef = doc(postsRef);
-      batch.set(postRef, demoPosts[i]);
+      const postId = uuidv4();
+      const { error } = await supabase
+        .from('posts')
+        .insert({
+          id: postId,
+          ...demoPosts[i]
+        });
+      
+      if (error) throw error;
     }
     
-    // Commit the batch
-    await batch.commit();
     console.log("Successfully seeded community posts!");
     return true;
   } catch (error) {
@@ -279,19 +288,19 @@ export const seedCommunityPosts = async () => {
 export const seedMarketplaceProducts = async () => {
   try {
     console.log("Starting to seed marketplace products...");
-    const productsRef = collection(db, "products");
     
-    // Use a batch for multiple writes
-    const batch = writeBatch(db);
-    
-    // Add each product
+    // Using Supabase to add products
     for (let i = 0; i < demoProducts.length; i++) {
-      const productRef = doc(productsRef, demoProducts[i].id.toString());
-      batch.set(productRef, demoProducts[i]);
+      const { error } = await supabase
+        .from('products')
+        .insert({
+          ...demoProducts[i],
+          created_at: new Date().toISOString()
+        });
+      
+      if (error) throw error;
     }
     
-    // Commit the batch
-    await batch.commit();
     console.log("Successfully seeded marketplace products!");
     return true;
   } catch (error) {
@@ -311,19 +320,46 @@ export const seedOrderHistory = async (userId: string) => {
       return false;
     }
     
-    const ordersRef = collection(db, "users", userId, "orders");
-    
-    // Use a batch for multiple writes
-    const batch = writeBatch(db);
-    
-    // Add each order
+    // Using Supabase to add orders
     for (let i = 0; i < demoOrders.length; i++) {
-      const orderRef = doc(ordersRef, demoOrders[i].id);
-      batch.set(orderRef, demoOrders[i]);
+      const order = demoOrders[i];
+      
+      // Insert the order
+      const { error: orderError } = await supabase
+        .from('orders')
+        .insert({
+          id: order.id,
+          user_id: userId,
+          status: order.status,
+          subtotal: order.subtotal,
+          eco_points_used: order.ecoPointsUsed,
+          payment_method: order.paymentMethod,
+          shipping_address: order.shippingAddress,
+          created_at: order.createdAt,
+          updated_at: order.updatedAt
+        });
+      
+      if (orderError) throw orderError;
+      
+      // Insert each order item
+      for (const item of order.items) {
+        const { error: itemError } = await supabase
+          .from('order_items')
+          .insert({
+            id: uuidv4(),
+            order_id: order.id,
+            product_id: item.id,
+            name: item.name,
+            price: item.price,
+            eco_points_price: item.ecoPointsPrice,
+            quantity: item.quantity,
+            image: item.image
+          });
+        
+        if (itemError) throw itemError;
+      }
     }
     
-    // Commit the batch
-    await batch.commit();
     console.log("Successfully seeded order history!");
     return true;
   } catch (error) {

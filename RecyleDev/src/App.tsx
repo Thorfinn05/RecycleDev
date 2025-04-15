@@ -1,4 +1,5 @@
 
+import React from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -11,6 +12,7 @@ import Scan from "./pages/Scan";
 import Community from "./pages/Community";
 import Marketplace from "./pages/Marketplace";
 import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
 import OrderSuccess from "./pages/OrderSuccess";
 import CheckoutPage from "./pages/CheckoutPage";
 import Navbar from "./components/Navbar";
@@ -36,6 +38,7 @@ const App = () => (
                   <Route path="/" element={<Index />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/profile" element={<Profile />} />
+                  <Route path="/settings" element={<Settings />} />
                   <Route path="/scan" element={<Scan />} />
                   <Route path="/community" element={<Community />} />
                   <Route path="/marketplace" element={<Marketplace />} />

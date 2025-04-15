@@ -13,6 +13,12 @@ export const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "G-B34298T45C"
 };
 
+// Supabase configuration
+export const supabaseConfig = {
+  url: import.meta.env.VITE_SUPABASE_URL || "https://ikfoifzxhqhiqkqkuuya.supabase.co",
+  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlrZm9pZnp4aHFoaXFrcWt1dXlhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDQ3MzQyMzAsImV4cCI6MjA2MDMxMDIzMH0.jkr-j4nw6Zis-CyMiDZI_yrxpHGaJC99yXrpigU_kTg"
+};
+
 // Gemini API key
 export const geminiApiKey = import.meta.env.VITE_GEMINI_API_KEY || "AIzaSyD2Nlk9UQp_YYbKuFw9aVYnrSh2gEIQ3fI";
 
@@ -22,6 +28,8 @@ if (import.meta.env.DEV) {
   
   if (!import.meta.env.VITE_FIREBASE_API_KEY) missingVars.push('VITE_FIREBASE_API_KEY');
   if (!import.meta.env.VITE_GEMINI_API_KEY) missingVars.push('VITE_GEMINI_API_KEY');
+  if (!import.meta.env.VITE_SUPABASE_URL) missingVars.push('VITE_SUPABASE_URL');
+  if (!import.meta.env.VITE_SUPABASE_ANON_KEY) missingVars.push('VITE_SUPABASE_ANON_KEY');
   
   if (missingVars.length > 0) {
     console.warn(`⚠️ Missing environment variables: ${missingVars.join(', ')}`);

@@ -1,4 +1,3 @@
-
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, Gift, Settings, LogOut, Award, ThumbsUp, Calendar, Recycle, ChevronRight } from 'lucide-react';
@@ -8,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { useUser } from '../contexts/UserContext';
+import { useUser } from '@/contexts/UserContext';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
 import { format } from 'date-fns';
@@ -60,6 +59,23 @@ const Profile = () => {
     level: userData?.ecoPoints ? (userData.ecoPoints > 500 ? 'Eco Warrior' : 'Eco Enthusiast') : 'Eco Beginner',
     totalPoints: userData?.ecoPoints || 0,
     nextLevel: userData?.ecoPoints ? (userData.ecoPoints > 500 ? 1500 : 500) : 100,
+  };
+
+  const formatDate = (timestamp: any) => {
+    if (!timestamp) return '';
+    
+    // Handle both Firebase Timestamp and regular Date/string formats
+    if (typeof timestamp === 'string') {
+      return new Date(timestamp).toLocaleDateString();
+    }
+    
+    // Handle Firebase Timestamp with toDate method
+    if (timestamp && typeof timestamp.toDate === 'function') {
+      return timestamp.toDate().toLocaleDateString();
+    }
+    
+    // Fallback to direct Date object
+    return new Date(timestamp).toLocaleDateString();
   };
 
   return (
@@ -219,7 +235,7 @@ const Profile = () => {
                                 )}
                               </div>
                               <div className="text-sm text-gray-500 mt-1">
-                                Scanned on {item.date.toDate().toLocaleDateString()}
+                                Scanned on {formatDate(item.date)}
                               </div>
                             </div>
                             <Button variant="ghost" size="sm">

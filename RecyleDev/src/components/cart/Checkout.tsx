@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,15 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useCart } from './CartContext';
 import { useUser } from '@/contexts/UserContext';
 import { CreditCard, WalletCards, Truck, CheckCircle, Loader2 } from 'lucide-react';
-import { 
-  collection, 
-  addDoc, 
-  serverTimestamp,
-  updateDoc,
-  increment,
-  doc,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { createOrder, updateUserEcoPoints } from '@/lib/supabaseUtils';
 
 interface CheckoutProps {
   onSuccess: () => void;
@@ -97,10 +88,19 @@ const Checkout: React.FC<CheckoutProps> = ({ onSuccess }) => {
     setIsProcessing(true);
     
     try {
-      // Create order in Firestore
-      const orderRef = collection(db, "users", user.uid, "orders");
-      
+      // Create order in Supabase
       const orderData = {
+        status: "processing",
+        payment_method: paymentMethod,
+        subtotal: paymentMethod === 'card' ? subtotal : 0,
+        eco_points_used: paymentMethod === 'points' ? totalEcoPoints : 0,
+        shipping_address: paymentMethod === 'card' ? {
+          name: formData.name,
+          address: formData.address,
+          city: formData.city,
+          state: formData.state,
+          zip: formData.zip
+        } : null,
         items: cart.map(item => ({
           id: item.id,
           name: item.name,
@@ -109,29 +109,13 @@ const Checkout: React.FC<CheckoutProps> = ({ onSuccess }) => {
           quantity: item.quantity,
           image: item.image
         })),
-        subtotal: paymentMethod === 'card' ? subtotal : 0,
-        ecoPointsUsed: paymentMethod === 'points' ? totalEcoPoints : 0,
-        paymentMethod,
-        shippingAddress: paymentMethod === 'card' ? {
-          name: formData.name,
-          address: formData.address,
-          city: formData.city,
-          state: formData.state,
-          zip: formData.zip
-        } : null,
-        status: "processing",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
       };
       
-      const docRef = await addDoc(orderRef, orderData);
+      const orderId = await createOrder(user.uid, orderData);
       
       // If using points, deduct them from user's account
       if (paymentMethod === 'points') {
-        const userDocRef = doc(db, "users", user.uid);
-        await updateDoc(userDocRef, {
-          ecoPoints: increment(-totalEcoPoints)
-        });
+        await updateUserEcoPoints(user.uid, -totalEcoPoints);
         
         // Refresh user data to update points
         await refreshUserData();
@@ -154,7 +138,7 @@ const Checkout: React.FC<CheckoutProps> = ({ onSuccess }) => {
         setIsProcessing(false);
         
         // Navigate to order confirmation page
-        navigate(`/order-success?id=${docRef.id}`);
+        navigate(`/order-success?id=${orderId}`);
       }, 2000);
       
     } catch (error) {

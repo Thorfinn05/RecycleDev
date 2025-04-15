@@ -1,16 +1,6 @@
-
 import React, { useEffect, useState } from 'react';
 import { useUser } from '@/contexts/UserContext';
-import { 
-  collection, 
-  query, 
-  orderBy, 
-  onSnapshot, 
-  doc,
-  updateDoc,
-  Timestamp 
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { getUserOrders } from '@/lib/supabaseUtils';
 import { 
   Card, 
   CardContent, 
@@ -30,6 +20,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
+import { formatDistanceToNow } from 'date-fns';
 
 interface OrderItem {
   id: number;
@@ -42,11 +33,12 @@ interface OrderItem {
 
 interface Order {
   id: string;
+  user_id: string;
   items: OrderItem[];
   subtotal: number;
-  ecoPointsUsed: number;
-  paymentMethod: string;
-  shippingAddress: {
+  eco_points_used: number;
+  payment_method: string;
+  shipping_address: {
     name: string;
     address: string;
     city: string;
@@ -54,8 +46,8 @@ interface Order {
     zip: string;
   } | null;
   status: 'processing' | 'shipped' | 'delivered' | 'cancelled';
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
+  created_at: string;
+  updated_at: string;
 }
 
 const OrderHistory: React.FC = () => {
@@ -74,32 +66,25 @@ const OrderHistory: React.FC = () => {
     
     setLoading(true);
     
-    // Set up real-time listener for orders
-    const ordersRef = collection(db, "users", user.uid, "orders");
-    const ordersQuery = query(ordersRef, orderBy("createdAt", "desc"));
+    // Fetch orders from Supabase
+    const fetchOrders = async () => {
+      try {
+        const orderData = await getUserOrders(user.uid);
+        setOrders(orderData as Order[]);
+        setLoading(false);
+      } catch (error) {
+        console.error("Error fetching orders:", error);
+        toast({
+          title: "Error",
+          description: "Failed to load your order history",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    };
     
-    const unsubscribe = onSnapshot(ordersQuery, (snapshot) => {
-      const ordersList: Order[] = [];
-      snapshot.forEach((doc) => {
-        ordersList.push({
-          id: doc.id,
-          ...doc.data()
-        } as Order);
-      });
-      
-      setOrders(ordersList);
-      setLoading(false);
-    }, (error) => {
-      console.error("Error fetching orders:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load your order history",
-        variant: "destructive",
-      });
-      setLoading(false);
-    });
+    fetchOrders();
     
-    return () => unsubscribe();
   }, [user, toast]);
   
   const toggleOrderExpand = (orderId: string) => {
@@ -142,17 +127,11 @@ const OrderHistory: React.FC = () => {
     }
   };
   
-  const formatDate = (timestamp: Timestamp) => {
-    if (!timestamp) return 'Unknown date';
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return 'Unknown date';
     
-    const date = timestamp.toDate();
-    return new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
+    const date = new Date(dateStr);
+    return formatDistanceToNow(date, { addSuffix: true });
   };
   
   if (loading) {
@@ -187,7 +166,7 @@ const OrderHistory: React.FC = () => {
               <div>
                 <CardTitle className="text-base">Order #{order.id.slice(-8)}</CardTitle>
                 <div className="text-xs text-gray-500 mt-1">
-                  Placed on {formatDate(order.createdAt)}
+                  Placed on {formatDate(order.created_at)}
                 </div>
               </div>
               <div className="flex items-center mt-2 sm:mt-0">
@@ -230,7 +209,7 @@ const OrderHistory: React.FC = () => {
                           <div className="text-xs text-gray-500">Qty: {item.quantity}</div>
                         </div>
                         <div className="text-right">
-                          {order.paymentMethod === 'card' ? (
+                          {order.payment_method === 'card' ? (
                             <div className="font-medium">${(item.price * item.quantity).toFixed(2)}</div>
                           ) : (
                             <div className="text-xs text-eco-green">{item.ecoPointsPrice * item.quantity} Points</div>
@@ -247,23 +226,23 @@ const OrderHistory: React.FC = () => {
                   <div>
                     <h4 className="text-sm font-medium mb-2">Payment</h4>
                     <div className="text-sm">
-                      <div>Method: {order.paymentMethod === 'card' ? 'Credit Card' : 'Eco-Points'}</div>
-                      {order.paymentMethod === 'card' ? (
+                      <div>Method: {order.payment_method === 'card' ? 'Credit Card' : 'Eco-Points'}</div>
+                      {order.payment_method === 'card' ? (
                         <div>Total: ${order.subtotal.toFixed(2)}</div>
                       ) : (
-                        <div>Points used: {order.ecoPointsUsed}</div>
+                        <div>Points used: {order.eco_points_used}</div>
                       )}
                     </div>
                   </div>
                   
-                  {order.shippingAddress && (
+                  {order.shipping_address && (
                     <div>
                       <h4 className="text-sm font-medium mb-2">Shipping Address</h4>
                       <div className="text-sm">
-                        <div>{order.shippingAddress.name}</div>
-                        <div>{order.shippingAddress.address}</div>
+                        <div>{order.shipping_address.name}</div>
+                        <div>{order.shipping_address.address}</div>
                         <div>
-                          {order.shippingAddress.city}, {order.shippingAddress.state} {order.shippingAddress.zip}
+                          {order.shipping_address.city}, {order.shipping_address.state} {order.shipping_address.zip}
                         </div>
                       </div>
                     </div>

@@ -1,26 +1,16 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { User, onAuthStateChanged } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
+import { supabase } from '@/lib/supabase';
 import { 
-  User, 
-  onAuthStateChanged 
-} from 'firebase/auth';
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  collection, 
-  query, 
-  where, 
-  getDocs, 
-  Timestamp, 
-  increment,
-  orderBy,
-  limit,
-  addDoc,
-  onSnapshot
-} from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
+  getUserData, 
+  createUserProfile, 
+  updateUserProfile, 
+  getUserRecyclingHistory, 
+  addRecyclingItem as addRecyclingHistoryItem,
+  updateUserEcoPoints
+} from '@/lib/supabaseUtils';
 import { useToast } from '@/hooks/use-toast';
 
 export interface UserRecyclingData {
@@ -39,7 +29,7 @@ export interface UserRecyclingData {
   }[];
   recyclingHistory: {
     id: string;
-    date: Timestamp;
+    date: string | Date;
     plasticType: string;
     recyclable: boolean;
     imageUrl: string;
@@ -80,7 +70,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userData, setUserData] = useState<UserRecyclingData | null>(null);
   const { toast } = useToast();
   
-  // Set up real-time listeners when the user changes
+  // Set up auth state changes listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -88,72 +78,15 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       if (currentUser) {
         try {
-          // Check if user document exists
-          const userDocRef = doc(db, "users", currentUser.uid);
-          const userDocSnap = await getDoc(userDocRef);
-          
-          if (!userDocSnap.exists()) {
-            // Create new user profile if it doesn't exist
-            await setDoc(userDocRef, defaultUserData);
-            toast({
-              title: "Welcome to RecycleMate!",
-              description: "Your profile has been created. Start recycling to earn points!",
-            });
-          }
-          
-          // Set up real-time listener for user data
-          const userListener = onSnapshot(userDocRef, (doc) => {
-            if (doc.exists()) {
-              const data = doc.data() as Omit<UserRecyclingData, 'recyclingHistory'>;
-              
-              // Set up real-time listener for recycling history
-              const historyRef = collection(db, "users", currentUser.uid, "recyclingHistory");
-              const historyQuery = query(historyRef, orderBy("date", "desc"), limit(50));
-              
-              const historyListener = onSnapshot(historyQuery, (snapshot) => {
-                const recyclingHistory = snapshot.docs.map(doc => ({
-                  id: doc.id,
-                  ...doc.data()
-                })) as UserRecyclingData["recyclingHistory"];
-                
-                setUserData({
-                  ...data,
-                  recyclingHistory: recyclingHistory
-                });
-                
-                setLoading(false);
-              }, (error) => {
-                console.error("Error listening to history:", error);
-                toast({
-                  title: "Error",
-                  description: "Failed to load your recycling history",
-                  variant: "destructive",
-                });
-                setLoading(false);
-              });
-              
-              return () => historyListener();
-            } else {
-              setLoading(false);
-            }
-          }, (error) => {
-            console.error("Error listening to user data:", error);
-            toast({
-              title: "Error",
-              description: "Failed to load your profile data",
-              variant: "destructive",
-            });
-            setLoading(false);
-          });
-          
-          return () => userListener();
+          await refreshUserData(currentUser.uid);
         } catch (error) {
-          console.error("Error setting up data listeners:", error);
+          console.error("Error loading user data:", error);
           toast({
             title: "Error",
             description: "Failed to load your recycling data",
             variant: "destructive",
           });
+        } finally {
           setLoading(false);
         }
       } else {
@@ -163,43 +96,74 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribe();
-  }, [toast]);
+  }, []);
+
+  // Set up real-time subscription for user data changes
+  useEffect(() => {
+    if (!user) return;
+    
+    // Subscribe to changes in user data
+    const userSubscription = supabase
+      .channel('user-changes')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'users',
+        filter: `id=eq.${user.uid}`
+      }, () => {
+        refreshUserData(user.uid);
+      })
+      .subscribe();
+    
+    // Subscribe to changes in recycling history
+    const historySubscription = supabase
+      .channel('recycling-history-changes')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'recycling_history',
+        filter: `user_id=eq.${user.uid}`
+      }, () => {
+        refreshUserData(user.uid);
+      })
+      .subscribe();
+    
+    return () => {
+      userSubscription.unsubscribe();
+      historySubscription.unsubscribe();
+    };
+  }, [user]);
 
   const refreshUserData = async (userId = user?.uid) => {
     if (!userId) return;
 
     try {
-      const userDocRef = doc(db, "users", userId);
-      const userDocSnap = await getDoc(userDocRef);
-
-      if (userDocSnap.exists()) {
-        // User exists, get data
-        const data = userDocSnap.data() as Omit<UserRecyclingData, 'recyclingHistory'>;
-        
-        // Get recycling history with order by date
-        const historyRef = collection(db, "users", userId, "recyclingHistory");
-        const historyQuery = query(historyRef, orderBy("date", "desc"), limit(50));
-        const historySnapshot = await getDocs(historyQuery);
-        
-        const recyclingHistory = historySnapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as UserRecyclingData["recyclingHistory"];
-        
-        setUserData({
-          ...data,
-          recyclingHistory: recyclingHistory
-        });
-      } else {
-        // New user, create profile
-        await setDoc(userDocRef, defaultUserData);
-        setUserData(defaultUserData);
-        
-        toast({
-          title: "Welcome to RecycleMate!",
-          description: "Your profile has been created. Start recycling to earn points!",
-        });
+      // Get user data
+      let userProfileData;
+      
+      try {
+        userProfileData = await getUserData(userId);
+      } catch (error) {
+        // If user doesn't exist, create new profile
+        await createUserProfile(userId, defaultUserData);
+        userProfileData = defaultUserData;
       }
+      
+      // Get recycling history
+      const recyclingHistory = await getUserRecyclingHistory(userId);
+      
+      // Set user data in state
+      setUserData({
+        ...userProfileData,
+        recyclingHistory: recyclingHistory.map(item => ({
+          id: item.id,
+          date: item.date,
+          plasticType: item.plastic_type,
+          recyclable: item.recyclable,
+          imageUrl: item.image_url
+        }))
+      });
+      
     } catch (error) {
       console.error("Error refreshing user data:", error);
       throw error;
@@ -211,20 +175,11 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     try {
       // Create history item
-      const historyRef = collection(db, "users", user.uid, "recyclingHistory");
-      
-      const newItem = {
-        date: Timestamp.now(),
-        plasticType,
+      await addRecyclingHistoryItem(user.uid, {
+        plastic_type: plasticType,
         recyclable,
-        imageUrl
-      };
-      
-      // Add to collection with auto-generated ID
-      const newDocRef = await addDoc(historyRef, newItem);
-      
-      // Update user stats
-      const userRef = doc(db, "users", user.uid);
+        image_url: imageUrl
+      });
       
       // Calculate points and CO2 based on plastic type
       let pointsEarned = 10;
@@ -238,23 +193,26 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         co2Saved = 1.5;
       }
       
-      await updateDoc(userRef, {
-        totalItemsRecycled: increment(1),
-        ecoPoints: increment(pointsEarned),
-        co2Saved: increment(co2Saved),
-        weeklyItems: increment(1)
-      });
+      // Update user stats
+      const updates = {
+        totalItemsRecycled: (userData?.totalItemsRecycled || 0) + 1,
+        ecoPoints: (userData?.ecoPoints || 0) + pointsEarned,
+        co2Saved: (userData?.co2Saved || 0) + co2Saved,
+        weeklyItems: (userData?.weeklyItems || 0) + 1
+      };
+      
+      await updateUserProfile(user.uid, updates);
       
       // Check and update badges
       if (userData) {
         const updatedBadges = [...userData.badges];
         
         // Check recycling rookie badge
-        if (!updatedBadges[0].earned && userData.totalItemsRecycled + 1 >= 10) {
+        if (!updatedBadges[0].earned && updates.totalItemsRecycled >= 10) {
           updatedBadges[0].earned = true;
-          await updateDoc(userRef, {
-            'badges.0.earned': true,
-            availableCoupons: increment(1)
+          await updateUserProfile(user.uid, {
+            badges: updatedBadges,
+            availableCoupons: (userData.availableCoupons || 0) + 1
           });
           
           toast({
@@ -264,11 +222,11 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         
         // Check plastic pro badge
-        if (!updatedBadges[2].earned && userData.totalItemsRecycled + 1 >= 20) {
+        if (!updatedBadges[2].earned && updates.totalItemsRecycled >= 20) {
           updatedBadges[2].earned = true;
-          await updateDoc(userRef, {
-            'badges.2.earned': true,
-            availableCoupons: increment(1)
+          await updateUserProfile(user.uid, {
+            badges: updatedBadges,
+            availableCoupons: (userData.availableCoupons || 0) + 1
           });
           
           toast({
@@ -278,11 +236,11 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
         
         // Check earth defender badge
-        if (!updatedBadges[3].earned && userData.co2Saved + co2Saved >= 10) {
+        if (!updatedBadges[3].earned && updates.co2Saved >= 10) {
           updatedBadges[3].earned = true;
-          await updateDoc(userRef, {
-            'badges.3.earned': true,
-            availableCoupons: increment(1)
+          await updateUserProfile(user.uid, {
+            badges: updatedBadges,
+            availableCoupons: (userData.availableCoupons || 0) + 1
           });
           
           toast({
@@ -291,6 +249,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
       }
+      
+      // Refresh user data to update state
+      await refreshUserData(user.uid);
       
       toast({
         title: "Recycling Recorded!",

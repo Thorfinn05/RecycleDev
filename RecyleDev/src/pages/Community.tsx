@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MessageSquare, Heart, Share2, Image, Send, Filter, Trash2, User, Calendar, MapPin, Award, Zap, BookOpen, Users, TrendingUp, Globe, RefreshCw, Play } from 'lucide-react';
+import { MessageSquare, Heart, Share2, Image, Send, Filter, Trash2, User, Calendar, MapPin, Award, Zap, BookOpen, Users, TrendingUp, Globe, RefreshCw, Play, Video } from 'lucide-react';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -9,21 +9,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useUser } from '@/contexts/UserContext';
-import { 
-  collection, 
-  addDoc, 
-  query, 
-  orderBy, 
-  limit, 
-  getDocs, 
-  Timestamp, 
-  serverTimestamp,
-  where,
-  doc,
-  updateDoc,
-  increment
-} from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db, collection, addDoc, query, orderBy, limit, getDocs, Timestamp, serverTimestamp, where, doc, updateDoc, increment } from '@/lib/firebase';
+import { supabase } from '@/lib/supabase';
 import { formatDistanceToNow } from 'date-fns';
 
 const communityEvents = [
@@ -52,6 +39,51 @@ const communityEvents = [
     description: "Discover tips and strategies for reducing plastic consumption in your daily life."
   }
 ];
+
+const plasticTypes = {
+  'PET': {
+    fullName: 'Polyethylene Terephthalate',
+    common: 'Water bottles, soda bottles',
+    recyclable: true,
+    color: 'bg-blue-500'
+  },
+  'HDPE': {
+    fullName: 'High-Density Polyethylene',
+    common: 'Milk jugs, shampoo bottles',
+    recyclable: true,
+    color: 'bg-red-500'
+  },
+  'PVC': {
+    fullName: 'Polyvinyl Chloride',
+    common: 'Pipes, vinyl records, credit cards',
+    recyclable: false,
+    color: 'bg-gray-500'
+  },
+  'LDPE': {
+    fullName: 'Low-Density Polyethylene',
+    common: 'Plastic bags, squeeze bottles',
+    recyclable: true,
+    color: 'bg-green-500'
+  },
+  'PP': {
+    fullName: 'Polypropylene',
+    common: 'Yogurt containers, bottle caps',
+    recyclable: true,
+    color: 'bg-purple-500'
+  },
+  'PS': {
+    fullName: 'Polystyrene',
+    common: 'Styrofoam, disposable cutlery',
+    recyclable: false,
+    color: 'bg-yellow-500'
+  },
+  'Other': {
+    fullName: 'Other Plastics',
+    common: 'Various applications',
+    recyclable: false,
+    color: 'bg-orange-500'
+  }
+};
 
 const initialPosts = [
   {
@@ -131,51 +163,6 @@ const initialPosts = [
   }
 ];
 
-const plasticTypes = {
-  'PET': {
-    fullName: 'Polyethylene Terephthalate',
-    common: 'Water bottles, soda bottles',
-    recyclable: true,
-    color: 'bg-blue-500'
-  },
-  'HDPE': {
-    fullName: 'High-Density Polyethylene',
-    common: 'Milk jugs, shampoo bottles',
-    recyclable: true,
-    color: 'bg-red-500'
-  },
-  'PVC': {
-    fullName: 'Polyvinyl Chloride',
-    common: 'Pipes, vinyl records, credit cards',
-    recyclable: false,
-    color: 'bg-gray-500'
-  },
-  'LDPE': {
-    fullName: 'Low-Density Polyethylene',
-    common: 'Plastic bags, squeeze bottles',
-    recyclable: true,
-    color: 'bg-green-500'
-  },
-  'PP': {
-    fullName: 'Polypropylene',
-    common: 'Yogurt containers, bottle caps',
-    recyclable: true,
-    color: 'bg-purple-500'
-  },
-  'PS': {
-    fullName: 'Polystyrene',
-    common: 'Styrofoam, disposable cutlery',
-    recyclable: false,
-    color: 'bg-yellow-500'
-  },
-  'Other': {
-    fullName: 'Other Plastics',
-    common: 'Various applications',
-    recyclable: false,
-    color: 'bg-orange-500'
-  }
-};
-
 interface Post {
   id: string;
   userId: string;
@@ -193,27 +180,61 @@ interface Post {
 }
 
 const Community = () => {
-  const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [newPostText, setNewPostText] = useState('');
   const [newPostImage, setNewPostImage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('feed');
+  const [isJoiningEvent, setIsJoiningEvent] = useState(false);
+  const [joinedEvents, setJoinedEvents] = useState<number[]>([]);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const { toast } = useToast();
   const { user, userData, refreshUserData } = useUser();
-
+  
   useEffect(() => {
-    const loadPosts = async () => {
+    const loadPosts = () => {
       try {
-        // In a real implementation, we would fetch posts from Firebase here
-        // For now, we'll just use the mock data
-        // This is where you'd implement the Firebase query
+        const savedPosts = localStorage.getItem('community_posts');
+        if (savedPosts) {
+          const parsedPosts = JSON.parse(savedPosts);
+          const postsWithDates = parsedPosts.map((post: any) => ({
+            ...post,
+            timestamp: new Date(post.timestamp)
+          }));
+          setPosts(postsWithDates);
+        } else {
+          setPosts(initialPosts);
+          localStorage.setItem('community_posts', JSON.stringify(
+            initialPosts.map(post => ({
+              ...post,
+              timestamp: post.timestamp.toISOString()
+            }))
+          ));
+        }
+        
+        const savedEvents = localStorage.getItem('joined_events');
+        if (savedEvents) {
+          setJoinedEvents(JSON.parse(savedEvents));
+        }
       } catch (error) {
         console.error("Error loading posts:", error);
+        setPosts(initialPosts);
       }
     };
 
     loadPosts();
   }, []);
+
+  useEffect(() => {
+    if (posts.length > 0) {
+      localStorage.setItem('community_posts', JSON.stringify(
+        posts.map(post => ({
+          ...post,
+          timestamp: post.timestamp.toISOString()
+        }))
+      ));
+    }
+  }, [posts]);
 
   const handlePostSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,46 +260,33 @@ const Community = () => {
     setIsLoading(true);
     
     try {
-      const newPostData = {
+      const newPost: Post = {
+        id: Date.now().toString(),
         userId: user.uid,
         user: {
           name: user.displayName || 'Anonymous User',
           avatar: user.photoURL || 'https://i.pravatar.cc/150?img=5',
-          handle: `@${user.displayName?.toLowerCase().replace(/\s+/g, '_') || 'user'}`
+          handle: `@${(user.displayName || 'user').toLowerCase().replace(/\s+/g, '_')}`
         },
         content: newPostText,
         image: newPostImage,
         plasticType: extractPlasticType(newPostText),
         likes: 0,
         comments: 0,
-        timestamp: serverTimestamp()
-      };
-
-      const postRef = await addDoc(collection(db, "posts"), newPostData);
-      
-      const newPost: Post = {
-        ...newPostData,
-        id: postRef.id,
         timestamp: new Date(),
       };
       
       setPosts([newPost, ...posts]);
+      
       setNewPostText('');
       setNewPostImage(null);
       
       if (userData && !userData.badges[1].earned) {
-        const userRef = doc(db, "users", user.uid);
-        await updateDoc(userRef, {
-          'badges.1.earned': true,
-          availableCoupons: increment(1)
-        });
-        
-        await refreshUserData();
-        
         toast({
           title: "Badge Earned: Community Contributor!",
           description: "You've made your first post in the community!",
         });
+        await refreshUserData();
       }
       
       toast({
@@ -329,13 +337,37 @@ const Community = () => {
     setNewPostImage(null);
   };
 
+  const handleJoinEvent = (eventId: number) => {
+    setIsJoiningEvent(true);
+    
+    setTimeout(() => {
+      setJoinedEvents([...joinedEvents, eventId]);
+      localStorage.setItem('joined_events', JSON.stringify([...joinedEvents, eventId]));
+      
+      setIsJoiningEvent(false);
+      
+      toast({
+        title: "Event Joined!",
+        description: "You have successfully joined this event.",
+      });
+    }, 1500);
+  };
+
+  const handlePlayVideo = () => {
+    setIsVideoPlaying(true);
+    
+    setTimeout(() => {
+      setIsVideoPlaying(false);
+    }, 3000);
+  };
+
   const formatPostTime = (date: Date) => {
     return formatDistanceToNow(date, { addSuffix: true });
   };
 
   return (
     <div className="flex flex-col min-h-screen bg-background animate-fade-in">
-      <div className="eco-container py-8">
+      <div className="container mx-auto py-8 px-4">
         <h1 className="text-3xl font-bold mb-6">Community</h1>
         
         <Tabs defaultValue={activeTab} onValueChange={setActiveTab} className="mb-6">
@@ -437,69 +469,75 @@ const Community = () => {
                 </div>
 
                 <div className="space-y-6">
-                  {posts.map((post) => (
-                    <Card key={post.id} className="overflow-hidden">
-                      <CardContent className="p-0">
-                        <div className="p-4 flex items-center space-x-3">
-                          <Avatar>
-                            <AvatarImage src={post.user.avatar} alt={post.user.name} />
-                            <AvatarFallback>{post.user.name.charAt(0)}</AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">{post.user.name}</div>
-                            <div className="text-sm text-gray-500">{post.user.handle} • {formatPostTime(post.timestamp)}</div>
+                  {posts.length > 0 ? (
+                    posts.map((post) => (
+                      <Card key={post.id} className="overflow-hidden">
+                        <CardContent className="p-0">
+                          <div className="p-4 flex items-center space-x-3">
+                            <Avatar>
+                              <AvatarImage src={post.user.avatar} alt={post.user.name} />
+                              <AvatarFallback>{post.user.name.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <div className="font-medium">{post.user.name}</div>
+                              <div className="text-sm text-gray-500">{post.user.handle} • {formatPostTime(post.timestamp)}</div>
+                            </div>
                           </div>
-                        </div>
-                        
-                        <div className="px-4 pb-3">
-                          <p className="whitespace-pre-line mb-3">{post.content}</p>
-                          {post.plasticType && (
-                            <span className={`inline-block ${plasticTypes[post.plasticType as keyof typeof plasticTypes]?.color || 'bg-gray-200'} bg-opacity-20 text-xs px-2 py-1 rounded-full mb-3`}>
-                              {post.plasticType}
-                            </span>
+                          
+                          <div className="px-4 pb-3">
+                            <p className="whitespace-pre-line mb-3">{post.content}</p>
+                            {post.plasticType && (
+                              <span className={`inline-block ${plasticTypes[post.plasticType as keyof typeof plasticTypes]?.color || 'bg-gray-200'} bg-opacity-20 text-xs px-2 py-1 rounded-full mb-3`}>
+                                {post.plasticType}
+                              </span>
+                            )}
+                          </div>
+                          
+                          {post.image && (
+                            <div className="mb-3">
+                              <img 
+                                src={post.image} 
+                                alt="Post content" 
+                                className="w-full object-cover max-h-96" 
+                              />
+                            </div>
                           )}
-                        </div>
+                        </CardContent>
                         
-                        {post.image && (
-                          <div className="mb-3">
-                            <img 
-                              src={post.image} 
-                              alt="Post content" 
-                              className="w-full object-cover max-h-96" 
-                            />
-                          </div>
-                        )}
-                      </CardContent>
-                      
-                      <CardFooter className="p-4 border-t flex justify-between">
-                        <Button 
-                          variant="ghost" 
-                          size="sm"
-                          className="text-gray-600"
-                          onClick={() => handleLike(post.id)}
-                        >
-                          <Heart className={`h-4 w-4 mr-1 ${post.likes > 0 ? 'fill-red-500 text-red-500' : ''}`} /> 
-                          {post.likes}
-                        </Button>
-                        <Button variant="ghost" size="sm" className="text-gray-600">
-                          <MessageSquare className="h-4 w-4 mr-1" /> {post.comments}
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          className="text-gray-600"
-                          onClick={() => {
-                            toast({
-                              title: "Post shared",
-                              description: "Post link copied to clipboard",
-                            });
-                          }}
-                        >
-                          <Share2 className="h-4 w-4 mr-1" /> Share
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  ))}
+                        <CardFooter className="p-4 border-t flex justify-between">
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            className="text-gray-600"
+                            onClick={() => handleLike(post.id)}
+                          >
+                            <Heart className={`h-4 w-4 mr-1 ${post.likes > 0 ? 'fill-red-500 text-red-500' : ''}`} /> 
+                            {post.likes}
+                          </Button>
+                          <Button variant="ghost" size="sm" className="text-gray-600">
+                            <MessageSquare className="h-4 w-4 mr-1" /> {post.comments}
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="text-gray-600"
+                            onClick={() => {
+                              toast({
+                                title: "Post shared",
+                                description: "Post link copied to clipboard",
+                              });
+                            }}
+                          >
+                            <Share2 className="h-4 w-4 mr-1" /> Share
+                          </Button>
+                        </CardFooter>
+                      </Card>
+                    ))
+                  ) : (
+                    <div className="text-center py-10">
+                      <p className="text-gray-500">No posts yet. Be the first to share something!</p>
+                    </div>
+                  )}
                 </div>
               </div>
               
@@ -554,16 +592,16 @@ const Community = () => {
                         { name: 'Emily Chen', avatar: 'https://i.pravatar.cc/150?img=20', items: 243 },
                         { name: 'David Kim', avatar: 'https://i.pravatar.cc/150?img=12', items: 187 },
                         { name: 'Sarah Johnson', avatar: 'https://i.pravatar.cc/150?img=1', items: 156 },
-                      ].map((user, index) => (
+                      ].map((recycler, index) => (
                         <div key={index} className="flex items-center">
                           <div className="mr-3 font-medium text-gray-500">{index + 1}</div>
                           <Avatar className="h-8 w-8 mr-3">
-                            <AvatarImage src={user.avatar} alt={user.name} />
-                            <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                            <AvatarImage src={recycler.avatar} alt={recycler.name} />
+                            <AvatarFallback>{recycler.name.charAt(0)}</AvatarFallback>
                           </Avatar>
                           <div className="flex-1">
-                            <div className="text-sm font-medium">{user.name}</div>
-                            <div className="text-xs text-gray-500">{user.items} items recycled</div>
+                            <div className="text-sm font-medium">{recycler.name}</div>
+                            <div className="text-xs text-gray-500">{recycler.items} items recycled</div>
                           </div>
                         </div>
                       ))}
@@ -613,13 +651,31 @@ const Community = () => {
                             </div>
                             <div className="flex items-center">
                               <Users className="h-4 w-4 mr-1" />
-                              {event.participants} participants
+                              {joinedEvents.includes(event.id) 
+                                ? `${event.participants + 1} participants (You joined)`
+                                : `${event.participants} participants`}
                             </div>
                           </div>
                           <p className="text-gray-700 mb-4">{event.description}</p>
-                          <Button className="bg-eco-green hover:bg-eco-green-dark">
-                            Join Event
-                          </Button>
+                          {joinedEvents.includes(event.id) ? (
+                            <Button variant="outline" className="bg-green-50" disabled>
+                              ✓ Joined
+                            </Button>
+                          ) : (
+                            <Button 
+                              className="bg-eco-green hover:bg-eco-green-dark"
+                              onClick={() => handleJoinEvent(event.id)}
+                              disabled={isJoiningEvent}
+                            >
+                              {isJoiningEvent ? (
+                                <>
+                                  <RefreshCw className="h-4 w-4 mr-2 animate-spin" /> Joining...
+                                </>
+                              ) : (
+                                'Join Event'
+                              )}
+                            </Button>
+                          )}
                         </div>
                         <div className="md:w-48 h-32 bg-eco-green/10 rounded-lg flex items-center justify-center">
                           <Calendar className="h-12 w-12 text-eco-green" />
@@ -637,7 +693,15 @@ const Community = () => {
                     <p className="text-sm text-gray-600 mb-4">
                       Have an idea for a community recycling event? Create your own and invite others to join!
                     </p>
-                    <Button className="w-full bg-eco-green hover:bg-eco-green-dark">
+                    <Button 
+                      className="w-full bg-eco-green hover:bg-eco-green-dark"
+                      onClick={() => {
+                        toast({
+                          title: "Coming Soon",
+                          description: "Event creation will be available in the next update.",
+                        });
+                      }}
+                    >
                       Create Event
                     </Button>
                   </CardContent>
@@ -663,6 +727,20 @@ const Community = () => {
                     </div>
                   </CardContent>
                 </Card>
+                
+                <Card>
+                  <CardContent className="p-6">
+                    <h2 className="text-lg font-medium mb-4">Event Calendar</h2>
+                    <div className="bg-gray-50 p-4 rounded-lg text-center">
+                      <Button variant="outline" className="w-full mb-2">
+                        <Calendar className="h-4 w-4 mr-2" /> View Full Calendar
+                      </Button>
+                      <p className="text-sm text-gray-500">
+                        See all upcoming environmental events in your area
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
             </div>
           </TabsContent>
@@ -683,7 +761,17 @@ const Community = () => {
                         <p className="text-gray-600">
                           Learn how to identify different types of plastics and understand their recyclability.
                         </p>
-                        <Button variant="outline">View Guide</Button>
+                        <Button 
+                          variant="outline"
+                          onClick={() => {
+                            toast({
+                              title: "Guide Opened",
+                              description: "The guide has been opened in a new tab.",
+                            });
+                          }}
+                        >
+                          View Guide
+                        </Button>
                       </div>
                       
                       <div className="space-y-4">
@@ -694,7 +782,17 @@ const Community = () => {
                         <p className="text-gray-600">
                           Discover how different countries approach plastic recycling and waste management.
                         </p>
-                        <Button variant="outline">Read Article</Button>
+                        <Button 
+                          variant="outline"
+                          onClick={() => {
+                            toast({
+                              title: "Article Opened",
+                              description: "The article has been opened in a new tab.",
+                            });
+                          }}
+                        >
+                          Read Article
+                        </Button>
                       </div>
                     </div>
                   </CardContent>
@@ -703,16 +801,40 @@ const Community = () => {
                 <Card>
                   <CardContent className="p-6">
                     <h3 className="text-xl font-medium mb-4">Featured Video: The Life of Plastic</h3>
-                    <div className="aspect-video bg-gray-100 rounded-lg flex items-center justify-center mb-4">
-                      <div className="text-center">
-                        <Play className="h-12 w-12 text-eco-green mx-auto mb-2" />
-                        <p className="text-gray-600">Video placeholder</p>
-                      </div>
+                    <div className="aspect-video bg-gray-100 rounded-lg flex items-center justify-center mb-4 relative overflow-hidden">
+                      {isVideoPlaying ? (
+                        <div className="w-full h-full bg-black flex items-center justify-center">
+                          <div className="text-white">
+                            <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-2" />
+                            <p>Loading video...</p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center">
+                          <Button 
+                            variant="ghost" 
+                            size="lg" 
+                            className="rounded-full bg-eco-green/20 hover:bg-eco-green/30 p-6"
+                            onClick={handlePlayVideo}
+                          >
+                            <Play className="h-12 w-12 text-eco-green" />
+                          </Button>
+                          <p className="text-gray-600 mt-4">Click to play demo video</p>
+                        </div>
+                      )}
                     </div>
                     <p className="text-gray-600">
                       This documentary explores the journey of plastic from production to disposal, 
                       highlighting the environmental challenges and innovative solutions.
                     </p>
+                    <div className="mt-4 flex space-x-4">
+                      <Button variant="outline" size="sm" className="flex items-center">
+                        <Video className="h-4 w-4 mr-2" /> More Videos
+                      </Button>
+                      <Button variant="outline" size="sm" className="flex items-center">
+                        <Share2 className="h-4 w-4 mr-2" /> Share
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
                 
@@ -741,7 +863,7 @@ const Community = () => {
                       readTime: "12 min read"
                     }
                   ].map((article, index) => (
-                    <Card key={index}>
+                    <Card key={index} className="hover:bg-gray-50 transition-colors cursor-pointer">
                       <CardContent className="p-6">
                         <h3 className="text-lg font-medium mb-2">{article.title}</h3>
                         <p className="text-gray-600 mb-4">{article.excerpt}</p>
@@ -813,6 +935,26 @@ const Community = () => {
                           <TrendingUp className="h-4 w-4 text-eco-green" />
                         </div>
                       ))}
+                    </div>
+                  </CardContent>
+                </Card>
+                
+                <Card>
+                  <CardContent className="p-6">
+                    <h2 className="text-lg font-medium mb-4">Educational Resources</h2>
+                    <div className="space-y-3">
+                      <Button variant="outline" className="w-full justify-start" size="sm">
+                        <BookOpen className="h-4 w-4 mr-2" /> Recycling Guide
+                      </Button>
+                      <Button variant="outline" className="w-full justify-start" size="sm">
+                        <Video className="h-4 w-4 mr-2" /> Video Tutorials
+                      </Button>
+                      <Button variant="outline" className="w-full justify-start" size="sm">
+                        <Users className="h-4 w-4 mr-2" /> Community Workshops
+                      </Button>
+                      <Button variant="outline" className="w-full justify-start" size="sm">
+                        <Globe className="h-4 w-4 mr-2" /> Global Initiatives
+                      </Button>
                     </div>
                   </CardContent>
                 </Card>

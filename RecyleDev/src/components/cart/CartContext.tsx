@@ -2,20 +2,14 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/contexts/UserContext';
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  collection, 
-  onSnapshot,
-  deleteDoc,
-  arrayUnion,
-  arrayRemove,
-  Timestamp,
-  writeBatch
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { supabase } from '@/lib/supabase';
+import {
+  fetchUserCart,
+  addCartItem,
+  removeCartItem,
+  updateCartItemQuantity,
+  clearCart as clearUserCart
+} from '@/lib/supabaseUtils';
 
 export interface CartItem {
   id: number;
@@ -74,45 +68,51 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log("Setting up cart listener for user:", user.uid);
     
     // Set up real-time listener for the user's cart
-    try {
-      if (!db) {
-        console.error("Firestore instance is not available");
-        toast({
-          title: "Connection Error",
-          description: "Could not connect to the database",
-          variant: "destructive",
-        });
-        setIsLoading(false);
-        return;
-      }
-      
-      const cartRef = collection(db, "users", user.uid, "cart");
-      
-      const unsubscribe = onSnapshot(cartRef, (snapshot) => {
-        const cartItems: CartItem[] = [];
-        snapshot.forEach((doc) => {
-          cartItems.push(doc.data() as CartItem);
-        });
+    const fetchCart = async () => {
+      try {
+        const cartItems = await fetchUserCart(user.uid);
         
-        console.log("Cart updated:", cartItems.length, "items");
-        setCart(cartItems);
+        // Transform the data structure to match our CartItem interface
+        const transformedItems = cartItems.map(item => ({
+          id: item.product_id,
+          name: item.name,
+          price: item.price,
+          ecoPointsPrice: item.eco_points_price,
+          quantity: item.quantity,
+          image: item.image
+        }));
+        
+        setCart(transformedItems);
         setIsLoading(false);
-      }, (error) => {
-        console.error("Error getting cart:", error);
+      } catch (error) {
+        console.error("Error fetching cart:", error);
         toast({
           title: "Error",
           description: "Failed to load your shopping cart",
           variant: "destructive",
         });
         setIsLoading(false);
-      });
-      
-      return () => unsubscribe();
-    } catch (error) {
-      console.error("Error setting up cart listener:", error);
-      setIsLoading(false);
-      return () => {};
-    }
+      }
+    };
+
+    fetchCart();
+    
+    // Set up real-time subscription for cart changes
+    const subscription = supabase
+      .channel('cart-changes')
+      .on('postgres_changes', { 
+        event: '*', 
+        schema: 'public', 
+        table: 'cart_items',
+        filter: `user_id=eq.${user.uid}`
+      }, () => {
+        fetchCart();
+      })
+      .subscribe();
+    
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [user, toast]);
   
   // Save cart to local storage when it changes (for non-authenticated users)
@@ -147,33 +147,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       
       if (user) {
-        // For authenticated users, save to Firestore
-        if (!db) {
-          console.error("Firestore instance is not available");
-          throw new Error("Firestore instance is not available");
-        }
-        
-        console.log("Adding to Firestore cart for user:", user.uid);
-        const cartItemRef = doc(db, "users", user.uid, "cart", item.id.toString());
-        
-        // Check if item already exists
-        const docSnap = await getDoc(cartItemRef);
-        
-        if (docSnap.exists()) {
-          // Update existing item quantity
-          const existingItem = docSnap.data() as CartItem;
-          await updateDoc(cartItemRef, {
-            quantity: existingItem.quantity + quantity
-          });
-          console.log("Updated quantity for existing item in cart");
-        } else {
-          // Add new item
-          await setDoc(cartItemRef, {
-            ...item,
-            addedAt: Timestamp.now()
-          });
-          console.log("Added new item to cart");
-        }
+        // For authenticated users, save to Supabase
+        await addCartItem(user.uid, item);
+        console.log("Added to Supabase cart");
       } else {
         // For non-authenticated users, update local state
         console.log("Adding to local storage cart");
@@ -211,10 +187,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log("Removing from cart, product ID:", productId);
     try {
       if (user) {
-        // For authenticated users, remove from Firestore
-        const cartItemRef = doc(db, "users", user.uid, "cart", productId.toString());
-        await deleteDoc(cartItemRef);
-        console.log("Item removed from Firestore cart");
+        // For authenticated users, remove from Supabase
+        await removeCartItem(user.uid, productId);
+        console.log("Item removed from Supabase cart");
       } else {
         // For non-authenticated users, update local state
         setCart(prevCart => prevCart.filter(item => item.id !== productId));
@@ -244,10 +219,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       
       if (user) {
-        // For authenticated users, update in Firestore
-        const cartItemRef = doc(db, "users", user.uid, "cart", productId.toString());
-        await updateDoc(cartItemRef, { quantity });
-        console.log("Quantity updated in Firestore");
+        // For authenticated users, update in Supabase
+        await updateCartItemQuantity(user.uid, productId, quantity);
+        console.log("Quantity updated in Supabase");
       } else {
         // For non-authenticated users, update local state
         setCart(prevCart => 
@@ -274,16 +248,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     console.log("Clearing cart");
     try {
       if (user) {
-        // Delete each item in the user's cart
-        const batch = writeBatch(db);
-        
-        cart.forEach(item => {
-          const itemRef = doc(db, "users", user.uid, "cart", item.id.toString());
-          batch.delete(itemRef);
-        });
-        
-        await batch.commit();
-        console.log("Firestore cart cleared with batch operation");
+        // Clear items from Supabase
+        await clearUserCart(user.uid);
+        console.log("Supabase cart cleared");
       } else {
         // For non-authenticated users, just clear the local state
         setCart([]);
