@@ -1,3 +1,4 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/contexts/UserContext';
@@ -7,7 +8,8 @@ import {
   addCartItem,
   removeCartItem,
   updateCartItemQuantity,
-  clearCart as clearUserCart
+  clearCart as clearUserCart,
+  ensureUserExists
 } from '@/lib/supabaseUtils';
 
 export interface CartItem {
@@ -64,6 +66,13 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     const fetchCart = async () => {
       try {
+        // Ensure the user exists in our Supabase database
+        await ensureUserExists(user.uid, {
+          displayName: user.displayName,
+          email: user.email,
+          photoURL: user.photoURL
+        });
+        
         const cartItems = await fetchUserCart(user.uid);
         
         const transformedItems = cartItems.map(item => ({
@@ -76,7 +85,6 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }));
         
         setCart(transformedItems);
-        setIsLoading(false);
       } catch (error) {
         console.error("Error fetching cart:", error);
         toast({
@@ -84,6 +92,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           description: "Failed to load your shopping cart",
           variant: "destructive",
         });
+      } finally {
         setIsLoading(false);
       }
     };
@@ -136,15 +145,29 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       
       if (user) {
-        await addCartItem(user.uid, {
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          ecoPointsPrice: product.ecoPointsPrice || 0,
-          quantity,
-          image: product.image
-        });
-        console.log("Added to Supabase cart");
+        try {
+          await addCartItem(user.uid, {
+            id: product.id,
+            name: product.name,
+            price: product.price,
+            ecoPointsPrice: product.ecoPointsPrice || 0,
+            quantity,
+            image: product.image
+          });
+          console.log("Added to Supabase cart");
+          
+          toast({
+            title: "Added to Cart",
+            description: `${item.name} has been added to your cart`,
+          });
+        } catch (error) {
+          console.error("Error adding to Supabase cart:", error);
+          toast({
+            title: "Error",
+            description: "Failed to add item to cart. Please try again.",
+            variant: "destructive",
+          });
+        }
       } else {
         setCart(prevCart => {
           const existingItemIndex = prevCart.findIndex(i => i.id === item.id);
@@ -158,12 +181,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         });
         console.log("Adding to local storage cart");
+        
+        toast({
+          title: "Added to Cart",
+          description: `${item.name} has been added to your cart`,
+        });
       }
-      
-      toast({
-        title: "Added to Cart",
-        description: `${item.name} has been added to your cart`,
-      });
     } catch (error) {
       console.error("Error adding to cart:", error);
       toast({
