@@ -9,7 +9,8 @@ import {
   updateUserProfile, 
   getUserRecyclingHistory, 
   addRecyclingItem as addRecyclingHistoryItem,
-  updateUserEcoPoints
+  updateUserEcoPoints,
+  ensureUserExists
 } from '@/lib/supabaseUtils';
 import { useToast } from '@/hooks/use-toast';
 
@@ -20,6 +21,11 @@ export interface UserRecyclingData {
   co2Saved: number;
   weeklyItems: number;
   weeklyGoal: number;
+  displayName?: string;
+  email?: string;
+  photoURL?: string;
+  notifications?: boolean;
+  darkMode?: boolean;
   badges: {
     id: string;
     name: string;
@@ -70,7 +76,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [userData, setUserData] = useState<UserRecyclingData | null>(null);
   const { toast } = useToast();
   
-  // Set up auth state changes listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -78,6 +83,13 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       if (currentUser) {
         try {
+          // Ensure the user exists in Supabase when they log in with Firebase
+          await ensureUserExists(currentUser.uid, {
+            displayName: currentUser.displayName,
+            email: currentUser.email,
+            photoURL: currentUser.photoURL
+          });
+          
           await refreshUserData(currentUser.uid);
         } catch (error) {
           console.error("Error loading user data:", error);
@@ -98,11 +110,10 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, []);
 
-  // Set up real-time subscription for user data changes
   useEffect(() => {
     if (!user) return;
     
-    // Subscribe to changes in user data
+    // Set up real-time listeners for user data changes
     const userSubscription = supabase
       .channel('user-changes')
       .on('postgres_changes', { 
@@ -115,7 +126,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
       .subscribe();
     
-    // Subscribe to changes in recycling history
     const historySubscription = supabase
       .channel('recycling-history-changes')
       .on('postgres_changes', { 
@@ -129,8 +139,8 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .subscribe();
     
     return () => {
-      userSubscription.unsubscribe();
-      historySubscription.unsubscribe();
+      supabase.removeChannel(userSubscription);
+      supabase.removeChannel(historySubscription);
     };
   }, [user]);
 
@@ -138,21 +148,41 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!userId) return;
 
     try {
-      // Get user data
+      // Ensure the user exists in Supabase
+      await ensureUserExists(userId, {
+        displayName: user?.displayName,
+        email: user?.email,
+        photoURL: user?.photoURL
+      });
+      
       let userProfileData;
       
       try {
         userProfileData = await getUserData(userId);
+        
+        if (!userProfileData) {
+          // If user doesn't exist, create a new profile
+          await createUserProfile(userId, {
+            displayName: user?.displayName,
+            email: user?.email,
+            photoURL: user?.photoURL,
+            ...defaultUserData
+          });
+          userProfileData = await getUserData(userId);
+        }
       } catch (error) {
-        // If user doesn't exist, create new profile
-        await createUserProfile(userId, defaultUserData);
+        console.error("Error fetching user data, creating profile:", error);
+        await createUserProfile(userId, {
+          displayName: user?.displayName,
+          email: user?.email,
+          photoURL: user?.photoURL,
+          ...defaultUserData
+        });
         userProfileData = defaultUserData;
       }
       
-      // Get recycling history
       const recyclingHistory = await getUserRecyclingHistory(userId);
       
-      // Set user data in state
       setUserData({
         ...userProfileData,
         recyclingHistory: recyclingHistory.map(item => ({
@@ -174,14 +204,19 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user) return;
     
     try {
-      // Create history item
+      // Ensure user exists in Supabase first
+      await ensureUserExists(user.uid, {
+        displayName: user.displayName,
+        email: user.email,
+        photoURL: user.photoURL
+      });
+      
       await addRecyclingHistoryItem(user.uid, {
         plastic_type: plasticType,
         recyclable,
         image_url: imageUrl
       });
       
-      // Calculate points and CO2 based on plastic type
       let pointsEarned = 10;
       let co2Saved = 1;
       
@@ -193,7 +228,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         co2Saved = 1.5;
       }
       
-      // Update user stats
       const updates = {
         totalItemsRecycled: (userData?.totalItemsRecycled || 0) + 1,
         ecoPoints: (userData?.ecoPoints || 0) + pointsEarned,
@@ -203,11 +237,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
       
       await updateUserProfile(user.uid, updates);
       
-      // Check and update badges
       if (userData) {
         const updatedBadges = [...userData.badges];
         
-        // Check recycling rookie badge
         if (!updatedBadges[0].earned && updates.totalItemsRecycled >= 10) {
           updatedBadges[0].earned = true;
           await updateUserProfile(user.uid, {
@@ -221,7 +253,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
         
-        // Check plastic pro badge
         if (!updatedBadges[2].earned && updates.totalItemsRecycled >= 20) {
           updatedBadges[2].earned = true;
           await updateUserProfile(user.uid, {
@@ -235,7 +266,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
           });
         }
         
-        // Check earth defender badge
         if (!updatedBadges[3].earned && updates.co2Saved >= 10) {
           updatedBadges[3].earned = true;
           await updateUserProfile(user.uid, {
@@ -250,7 +280,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
       
-      // Refresh user data to update state
       await refreshUserData(user.uid);
       
       toast({
