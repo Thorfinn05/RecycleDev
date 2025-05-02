@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,8 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/contexts/UserContext";
 import { Loader2, Save } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
-import { updateUserProfile } from '@/lib/supabaseUtils';
+import { supabase } from '@/integrations/supabase/client';
+import { updateUserProfile, ensureUserExists } from '@/lib/supabaseUtils';
 
 const Settings = () => {
   const { user, userData, loading, refreshUserData } = useUser();
@@ -29,12 +30,15 @@ const Settings = () => {
 
   useEffect(() => {
     if (userData) {
-      setName(userData.displayName || '');
-      setEmail(userData.email || '');
+      setName(userData.displayName || user?.displayName || '');
+      setEmail(userData.email || user?.email || '');
       setNotifications(userData.notifications !== false);
       setDarkMode(userData.darkMode === true);
+    } else if (user) {
+      setName(user.displayName || '');
+      setEmail(user.email || '');
     }
-  }, [userData]);
+  }, [userData, user]);
 
   const handleSaveSettings = async () => {
     if (!user) return;
@@ -42,6 +46,13 @@ const Settings = () => {
     setIsSaving(true);
     
     try {
+      // Ensure user exists in Supabase
+      await ensureUserExists(user.uid, {
+        displayName: user.displayName,
+        email: user.email,
+        photoURL: user.photoURL
+      });
+      
       // Update user settings in Supabase
       await updateUserProfile(user.uid, {
         displayName: name,
