@@ -1,39 +1,102 @@
-
 import { supabase } from './supabase';
 import { v4 as uuidv4 } from 'uuid';
 
 // Helper function to generate unique IDs
 export const generateId = () => uuidv4();
 
+// Ensure user exists in Supabase
+export const ensureUserExists = async (userId: string, userData: any = {}) => {
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id')
+      .eq('id', userId)
+      .single();
+    
+    if (error || !data) {
+      // User doesn't exist in Supabase, create them
+      await createUserProfile(userId, userData);
+      return true;
+    }
+    
+    return true;
+  } catch (error) {
+    console.error("Error ensuring user exists:", error);
+    return false;
+  }
+};
+
 // User related functions
 export const getUserData = async (userId: string) => {
-  const { data, error } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', userId)
-    .single();
-  
-  if (error) throw error;
-  return data;
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    
+    if (error) {
+      console.error("Error fetching user data:", error);
+      throw error;
+    }
+    
+    return data;
+  } catch (error) {
+    console.error("Error in getUserData:", error);
+    throw error;
+  }
 };
 
 export const createUserProfile = async (userId: string, userData: any) => {
-  const { error } = await supabase
-    .from('users')
-    .insert([{ id: userId, ...userData, created_at: new Date().toISOString() }]);
-  
-  if (error) throw error;
-  return true;
+  try {
+    const { error } = await supabase
+      .from('users')
+      .insert([{ 
+        id: userId, 
+        ...userData, 
+        created_at: new Date().toISOString(),
+        badges: [
+          { id: '1', name: 'Recycling Rookie', description: 'Recycled your first 10 items', icon: '🌱', earned: false },
+          { id: '2', name: 'Community Contributor', description: 'Made 5 posts in the community', icon: '👥', earned: false },
+          { id: '3', name: 'Plastic Pro', description: 'Correctly identified 20 plastic types', icon: '🔍', earned: false },
+          { id: '4', name: 'Earth Defender', description: 'Prevented 10kg of CO2 emissions', icon: '🌍', earned: false },
+          { id: '5', name: 'Marketplace Maven', description: 'Made your first marketplace transaction', icon: '🛒', earned: false },
+          { id: '6', name: 'Eco Educator', description: 'Completed all learning modules', icon: '📚', earned: false },
+        ]
+      }]);
+    
+    if (error) {
+      console.error("Error creating user profile:", error);
+      throw error;
+    }
+    
+    return true;
+  } catch (error) {
+    console.error("Error in createUserProfile:", error);
+    throw error;
+  }
 };
 
 export const updateUserProfile = async (userId: string, updates: any) => {
-  const { error } = await supabase
-    .from('users')
-    .update(updates)
-    .eq('id', userId);
-  
-  if (error) throw error;
-  return true;
+  try {
+    // Ensure user exists before updating
+    await ensureUserExists(userId);
+    
+    const { error } = await supabase
+      .from('users')
+      .update(updates)
+      .eq('id', userId);
+    
+    if (error) {
+      console.error("Error updating user profile:", error);
+      throw error;
+    }
+    
+    return true;
+  } catch (error) {
+    console.error("Error in updateUserProfile:", error);
+    throw error;
+  }
 };
 
 export const getUserRecyclingHistory = async (userId: string, limit: number = 50) => {
@@ -88,54 +151,85 @@ export const updateUserEcoPoints = async (userId: string, pointsDelta: number) =
 
 // Cart related functions
 export const fetchUserCart = async (userId: string) => {
-  const { data, error } = await supabase
-    .from('cart_items')
-    .select('*')
-    .eq('user_id', userId);
-  
-  if (error) throw error;
-  return data || [];
+  try {
+    // Ensure user exists before fetching cart
+    await ensureUserExists(userId);
+    
+    const { data, error } = await supabase
+      .from('cart_items')
+      .select('*')
+      .eq('user_id', userId);
+    
+    if (error) {
+      console.error("Error fetching user cart:", error);
+      throw error;
+    }
+    
+    return data || [];
+  } catch (error) {
+    console.error("Error in fetchUserCart:", error);
+    throw error;
+  }
 };
 
 export const addCartItem = async (userId: string, item: any) => {
-  // Check if item already exists
-  const { data: existingItems, error: fetchError } = await supabase
-    .from('cart_items')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('product_id', item.id);
-  
-  if (fetchError) throw fetchError;
-  
-  if (existingItems && existingItems.length > 0) {
-    // Update quantity of existing item
-    const existingItem = existingItems[0];
-    const { error } = await supabase
-      .from('cart_items')
-      .update({ quantity: existingItem.quantity + item.quantity })
-      .eq('id', existingItem.id);
+  try {
+    // Ensure user exists before adding cart item
+    await ensureUserExists(userId);
     
-    if (error) throw error;
-    return existingItem.id;
-  } else {
-    // Add new item
-    const { data, error } = await supabase
+    // Check if item already exists
+    const { data: existingItems, error: fetchError } = await supabase
       .from('cart_items')
-      .insert({
-        id: generateId(),
-        user_id: userId,
-        product_id: item.id,
-        name: item.name,
-        price: item.price,
-        eco_points_price: item.ecoPointsPrice || 0,
-        quantity: item.quantity,
-        image: item.image,
-        added_at: new Date().toISOString()
-      })
-      .select();
+      .select('*')
+      .eq('user_id', userId)
+      .eq('product_id', item.id);
     
-    if (error) throw error;
-    return data[0].id;
+    if (fetchError) {
+      console.error("Error checking existing cart items:", fetchError);
+      throw fetchError;
+    }
+    
+    if (existingItems && existingItems.length > 0) {
+      // Update quantity of existing item
+      const existingItem = existingItems[0];
+      const { error } = await supabase
+        .from('cart_items')
+        .update({ quantity: existingItem.quantity + item.quantity })
+        .eq('id', existingItem.id);
+      
+      if (error) {
+        console.error("Error updating cart item:", error);
+        throw error;
+      }
+      
+      return existingItem.id;
+    } else {
+      // Add new item
+      const { data, error } = await supabase
+        .from('cart_items')
+        .insert({
+          id: generateId(),
+          user_id: userId,
+          product_id: item.id,
+          name: item.name,
+          price: item.price,
+          eco_points_price: item.ecoPointsPrice || 0,
+          quantity: item.quantity,
+          image: item.image,
+          added_at: new Date().toISOString()
+        })
+        .select();
+      
+      if (error) {
+        console.error("Error adding cart item:", error);
+        throw error;
+      }
+      
+      return data[0].id;
+    }
+  } catch (error) {
+    console.error("Error in addCartItem:", error);
+    throw error;
   }
 };
 
